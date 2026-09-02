@@ -6,7 +6,7 @@ import { Activity, Brain, Radio } from "lucide-react";
 export const RiskPage: React.FC = () => {
   const { mlState, selectedWell, latestSensor, currentMd } = useActiveWell();
   const isActive = mlState.status === "SUCCESS" && !mlState.is_blocked;
-  const isAnomaly = isActive && mlState.risk_score === 1.0;
+  const isAnomaly = isActive && mlState.risk_score !== null && mlState.risk_score >= 0.75;
 
   const orange = "#ff8a1f";
   const orangeLight = "#ff9b4a";

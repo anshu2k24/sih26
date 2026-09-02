@@ -164,7 +164,7 @@ class BroadcastManager:
                         last_counts[well_id] = current_count
                         ml = st["ml"]
                         
-                        if ml.get("status") == "SUCCESS" and ml.get("risk_score") == 1.0:
+                        if ml.get("status") == "SUCCESS" and ml.get("risk_score") is not None and ml.get("risk_score") >= 0.75:
                             try:
                                 meta = state_mgr.coords_metadata.get(well_id, {})
                                 org_id = meta.get("organization_id", "00000000-0000-0000-0000-000000000001")

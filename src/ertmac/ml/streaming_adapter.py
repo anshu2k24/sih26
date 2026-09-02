@@ -192,7 +192,25 @@ class StreamInferenceAdapter:
 
         # 5. Execute online inference (Unsupervised bypasses the supervised gate)
         df_features_single = pd.DataFrame([feature_dict])
-        feature_cols = [c for c in df_features_single.columns if not pd.isna(df_features_single[c].iloc[0])]
+        
+        # Determine if we are still warming up (any NaN features means rolling windows are incomplete)
+        has_nans = any(pd.isna(v) for v in feature_dict.values() if isinstance(v, (int, float)))
+        
+        if has_nans:
+            return {
+                "status": "ML_NOT_READY",
+                "is_blocked": True,
+                "gate_reason": "Warming up: Waiting for 50m of causal telemetry history to build rolling features.",
+                "gate_stats": gate_stats,
+                "cutoff_md": cutoff_md,
+                "well_id": well_id,
+                "current_md": current_md,
+                "emitted_count": emitted_count,
+                "risk_score": None,
+                "features": feature_dict
+            }
+
+        feature_cols = list(df_features_single.columns)
 
         try:
             prob = float(self.model.predict_proba(df_features_single[feature_cols])[0])
