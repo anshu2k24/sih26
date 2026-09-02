@@ -52,9 +52,11 @@ class SensorStreamClient:
                     if col not in df.columns:
                         df[col] = 0.0
                 df = df[self.features]
-                # Isolation Forest predict returns -1 for anomaly, 1 for normal
-                preds = self.model.predict(df)
-                probs = np.where(preds == -1, 1.0, 0.0)
+                # decision_function: < 0 is anomaly, > 0 is normal.
+                scores = self.model.decision_function(df)
+                # Map to [0, 1] where lower score (more anomalous) -> closer to 1.0
+                # Using a logistic curve centered around 0 to map scores smoothly
+                probs = 1.0 / (1.0 + np.exp(scores * 5.0))
                 return probs
 
         try:

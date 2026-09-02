@@ -89,7 +89,7 @@ const MAX_FEED = 60;
 // ── Main Component ────────────────────────────────────────────────────────────
 export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, currentMd }) => {
   const isActive = mlState.status === "SUCCESS" && !mlState.is_blocked;
-  const isAnomaly = isActive && mlState.risk_score === 1.0;
+  const isAnomaly = isActive && mlState.risk_score !== null && mlState.risk_score >= 0.75;
   const riskScore = mlState.risk_score ?? 0;
 
   const [feed, setFeed] = useState<FeedRow[]>([]);
@@ -100,7 +100,7 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
     if (!latestSensor || !latestSensor.md) return;
     const verdict: FeedRow["verdict"] =
       mlState.status === "SUCCESS"
-        ? mlState.risk_score === 1.0 ? "ANOMALY" : "NORMAL"
+        ? (mlState.risk_score !== null && mlState.risk_score >= 0.75) ? "ANOMALY" : "NORMAL"
         : "LOADING";
 
     const row: FeedRow = {
