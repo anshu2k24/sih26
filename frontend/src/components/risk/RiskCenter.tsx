@@ -154,8 +154,8 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
               <Zap className="w-4 h-4 text-white" />
             </div>
             <div>
-              <p style={{ color: orangeLight, letterSpacing: "2px" }} className="text-[10px] font-bold uppercase">PREDICTIVE RISK CENTER</p>
-              <h2 className="text-white font-bold text-sm">Isolation Forest · Real-Time Inference</h2>
+              <p style={{ color: orangeLight, letterSpacing: "2px" }} className="text-[11px] font-bold uppercase mb-1">PREDICTIVE RISK CENTER</p>
+              <h2 style={{ fontFamily: '"Space Grotesk", sans-serif', letterSpacing: '-1px' }} className="text-white font-extrabold text-3xl">Isolation Forest · Real-Time Inference</h2>
             </div>
           </div>
           <div style={{

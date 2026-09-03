@@ -34,18 +34,18 @@ export const RiskPage: React.FC = () => {
           </div>
           <div>
             {/* Eyebrow — same as .eyebrow in Login.css */}
-            <p style={{ color: orangeLight, letterSpacing: "2px" }} className="text-[11px] font-bold uppercase mb-1">
+            <p style={{ color: orangeLight, letterSpacing: "2px" }} className="text-[13px] font-bold uppercase mb-2">
               NEARBY WELLS INTELLIGENCE SYSTEM
             </p>
-            <h1 className="text-white font-bold text-xl tracking-tight leading-tight">
-              ML Risk &amp; Prediction Center
+            <h1 style={{ fontFamily: '"Space Grotesk", sans-serif', letterSpacing: '-1.5px', lineHeight: '1.1' }} className="text-white font-extrabold text-4xl md:text-5xl">
+              ML Risk &amp; <span style={{ color: "#f97316" }}>Prediction Center</span>
             </h1>
-            <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
+            <p className="mt-3 text-base" style={{ color: "rgba(255,255,255,0.72)", maxWidth: "600px" }}>
               Real-time causal feature engineering → Isolation Forest anomaly scoring → live alert dispatch
             </p>
             {/* Orange line — login design */}
             <div
-              style={{ width: "36px", height: "3px", background: orange, boxShadow: "0 0 12px rgba(255,138,31,0.5)", borderRadius: "10px", marginTop: "12px" }}
+              style={{ width: "48px", height: "4px", background: orange, boxShadow: "0 0 15px rgba(255,138,31,0.5)", borderRadius: "10px", marginTop: "24px" }}
             />
           </div>
         </div>
