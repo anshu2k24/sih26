@@ -1,11 +1,14 @@
 import { BrowserRouter, Routes, Route, Navigate, NavLink } from "react-router-dom";
-import { MockAuthProvider } from "./mock/mockAuth";
+import { AuthProvider } from "./context/AuthContext";
+import { ActiveWellProvider } from "./context/ActiveWellContext";
 import { AppLayout } from "./components/shell/AppLayout";
+import { ToastContainer } from "./components/ToastContainer";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DemoLoginPage } from "./pages/DemoLoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { LiveTelemetryPage } from "./pages/LiveTelemetryPage";
+import { MapPage } from "./pages/MapPage";
 
 /* Lightweight unauthorized view (kept simple for the prototype) */
 function UnauthorizedView() {
@@ -27,30 +30,34 @@ function UnauthorizedView() {
 export function App() {
   return (
     <BrowserRouter>
-      <MockAuthProvider>
-        <Routes>
-          {/* Public */}
-          <Route path="/login" element={<DemoLoginPage />} />
-          <Route path="/unauthorized" element={<UnauthorizedView />} />
+      <AuthProvider>
+        <ActiveWellProvider>
+          <Routes>
+            {/* Public */}
+            <Route path="/login" element={<DemoLoginPage />} />
+            <Route path="/unauthorized" element={<UnauthorizedView />} />
 
-          {/* Protected app (global top-nav shell) */}
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/live" element={<LiveTelemetryPage />} />
-            <Route path="/map" element={<PlaceholderPage title="Geospatial Intelligence Map" description="Interactive map of the active well, nearby wells and geological context." />} />
-            <Route path="/wells" element={<PlaceholderPage title="Wells Inventory" description="Browse, search, select and compare wells; start/pause/resume simulation." />} />
-            <Route path="/incidents" element={<PlaceholderPage title="Incidents & Risk" description="ML anomaly classification, hazard visualisation, risk predictions and incident history." />} />
-            <Route path="/documents" element={<PlaceholderPage title="Documents & Knowledge Hub" description="Technical documents, well records, searchable knowledge base and handwritten-note OCR review." />} />
-            <Route path="/alerts" element={<PlaceholderPage title="Alerts" description="Real-time alerts, severity classification, notifications and alert history." />} />
-            <Route path="/reports" element={<PlaceholderPage title="Reports & Shift Handover" description="Shift handover reports and operational record exports." />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/rag" element={<PlaceholderPage title="RAG / AI Search" description="Ask questions across well knowledge with retrieval-augmented AI." />} />
-          </Route>
+            {/* Protected app (global top-nav shell) */}
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/live" element={<LiveTelemetryPage />} />
+              <Route path="/map" element={<MapPage />} />
+              <Route path="/wells" element={<PlaceholderPage title="Wells Inventory" description="Browse, search, select and compare wells; start/pause/resume simulation." />} />
+              <Route path="/incidents" element={<PlaceholderPage title="Incidents & Risk" description="ML anomaly classification, hazard visualisation, risk predictions and incident history." />} />
+              <Route path="/documents" element={<PlaceholderPage title="Documents & Knowledge Hub" description="Technical documents, well records, searchable knowledge base and handwritten-note OCR review." />} />
+              <Route path="/alerts" element={<PlaceholderPage title="Alerts" description="Real-time alerts, severity classification, notifications and alert history." />} />
+              <Route path="/reports" element={<PlaceholderPage title="Reports & Shift Handover" description="Shift handover reports and operational record exports." />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/rag" element={<PlaceholderPage title="RAG / AI Search" description="Ask questions across well knowledge with retrieval-augmented AI." />} />
+            </Route>
 
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </MockAuthProvider>
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+          {/* Global ML anomaly toast notifications */}
+          <ToastContainer />
+        </ActiveWellProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

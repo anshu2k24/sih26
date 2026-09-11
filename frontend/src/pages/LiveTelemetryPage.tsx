@@ -1,14 +1,15 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Play, Pause, ChevronDown, MapPin, Server, Layers, ArrowDownToLine, Activity } from "lucide-react";
 import { useTelemetry } from "../telemetry/useTelemetry";
 import { metricByKey } from "../telemetry/mockTelemetryData";
-import type { MetricKey } from "../telemetry/telemetryTypes";
+import type { MetricKey, HistoricalRisk } from "../telemetry/telemetryTypes";
+import type { NearbyEvent } from "../types/events";
 import { TelemetryChart, type ChartPoint } from "../components/live/TelemetryChart";
 import { OperationalTimeline } from "../components/live/OperationalTimeline";
 import { AlertEvent } from "../components/live/AlertEvent";
 import { SeverityPill } from "../components/live/ui";
 import { DrillingVisualization } from "../components/live/DrillingVisualization";
-import { risksForWell } from "../telemetry/mockHistoricalRisks";
+import { fetchOffsetEvents } from "../services/api";
 
 const statusStyle = (s: string) =>
   s === "LIVE" ? { dot: "#22c55e", text: "#15803d", label: "Live", pulse: true }
@@ -27,9 +28,54 @@ const Fact: React.FC<{ icon: React.ReactNode; label: string; value: React.ReactN
 );
 
 export const LiveTelemetryPage: React.FC = () => {
-  const { wellId, well, wells, latest, history, status, playing, speed, samples, targetDepth, progress, setWell, toggle, setSpeed, reset } = useTelemetry("WELL-04");
+  const {
+    wellId,
+    well,
+    wells,
+    latest,
+    history,
+    status,
+    playing,
+    speed,
+    samples,
+    targetDepth,
+    progress,
+    setWell,
+    toggle,
+    setSpeed,
+    reset,
+  } = useTelemetry();
+
   const ss = statusStyle(status);
-  const risks = risksForWell(well);
+  const [realRisks, setRealRisks] = useState<HistoricalRisk[]>([]);
+
+  // Fetch authentic historical DDR offset events correlated to current depth
+  useEffect(() => {
+    if (!wellId) return;
+    fetchOffsetEvents(wellId, latest.measuredDepth || 3000, 1500)
+      .then((res) => {
+        if (res && res.nearby_events && res.nearby_events.length > 0) {
+          const mapped: HistoricalRisk[] = res.nearby_events.map((ev: NearbyEvent, idx: number) => {
+            const isCrit =
+              ev.event_type.toLowerCase().includes("kick") ||
+              ev.event_type.toLowerCase().includes("loss") ||
+              ev.event_type.toLowerCase().includes("stuck");
+            return {
+              id: `risk-${idx}-${ev.onset_md}`,
+              wellId: ev.offset_wellbore,
+              location: `Volve ${ev.offset_wellbore}`,
+              depth: ev.onset_md,
+              problem: ev.event_type,
+              severity: isCrit ? "critical" : "watch",
+              description: ev.primary_evidence || ev.event_type,
+              confidence: ev.similarity_score || 0.95,
+            };
+          });
+          setRealRisks(mapped);
+        }
+      })
+      .catch(() => {});
+  }, [wellId, Math.floor((latest.measuredDepth || 0) / 100)]);
 
   const chartData = (key: MetricKey): ChartPoint[] =>
     history.map((h) => ({ md: h.measuredDepth, value: h[key] as number, ts: h.timestamp }));
@@ -51,25 +97,25 @@ export const LiveTelemetryPage: React.FC = () => {
               </span>
             </div>
             <p className="text-[13.5px] text-[var(--text-muted)] mt-1.5">
-              {well.field} · {well.rig} — drilling from {latest.measuredDepth.toFixed(0)} m toward {targetDepth.toLocaleString()} m · {playing ? `${speed}× live` : "paused"} · {samples.toLocaleString()} samples
+              {well.field} · {well.rig} — drilling from {latest.measuredDepth.toFixed(0)} m toward {targetDepth.toLocaleString()} m · {playing ? `${speed}× live replay` : "paused"} · {samples.toLocaleString()} samples received
             </p>
           </div>
 
-          {/* Simulation controls (secondary) */}
+          {/* Real Backend Simulation Controls */}
           <div className="flex items-center gap-3">
             <button onClick={toggle}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold transition-colors cursor-pointer"
               style={playing
                 ? { color: "#b45309", background: "#fff7ea", border: "1px solid #fadfae" }
                 : { color: "#15803d", background: "#ecfdf3", border: "1px solid #c6efd4" }}>
               {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {playing ? "Pause" : "Resume"}
+              {playing ? "Pause Stream" : "Resume Stream"}
             </button>
             <div className="inline-flex items-center rounded-md border border-[var(--border)] overflow-hidden bg-white">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-faint)] px-2.5">Speed</span>
               {[1, 10, 50].map((s) => (
                 <button key={s} onClick={() => setSpeed(s)}
-                  className={"px-3 py-2 text-[12px] font-bold tabular-nums transition-colors " +
+                  className={"px-3 py-2 text-[12px] font-bold tabular-nums transition-colors cursor-pointer " +
                     (speed === s ? "bg-[var(--blue)] text-white" : "text-[var(--text-muted)] hover:text-[var(--navy)]")}>
                   {s}×
                 </button>
@@ -80,7 +126,7 @@ export const LiveTelemetryPage: React.FC = () => {
 
         {/* ── Well context bar ───────────────────────────────────── */}
         <div className="mt-5 bg-white border border-[var(--border)] rounded-lg px-5 py-4 flex flex-col xl:flex-row xl:items-center gap-5 xl:gap-8 shadow-[0_1px_2px_rgba(16,32,58,0.04)]">
-          {/* well selector */}
+          {/* Active well selector */}
           <div className="relative shrink-0">
             <div className="text-[10px] uppercase tracking-wider text-[var(--text-faint)] mb-1">Active Well</div>
             <div className="relative inline-flex items-center">
@@ -112,9 +158,11 @@ export const LiveTelemetryPage: React.FC = () => {
 
         {/* ── Workspace: charts + 3D drilling visualization ──────── */}
         <div className="mt-6 grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          {/* charts */}
+          {/* Real parameter charts */}
           <div className="xl:col-span-6 space-y-4">
-            <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--text-faint)]">Parameter Trends vs Measured Depth</div>
+            <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--text-faint)]">
+              Parameter Trends vs Measured Depth (1Hz Volve Telemetry)
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <TelemetryChart def={metricByKey.rop} data={chartData("rop")} />
               <TelemetryChart def={metricByKey.wob} data={chartData("wob")} />
@@ -127,7 +175,7 @@ export const LiveTelemetryPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 3D drilling visualization */}
+          {/* 3D drilling visualization with real depth & offset DDR risks */}
           <div className="xl:col-span-6">
             <DrillingVisualization
               well={well}
@@ -137,7 +185,7 @@ export const LiveTelemetryPage: React.FC = () => {
               targetDepth={targetDepth}
               progress={progress}
               playing={playing}
-              risks={risks}
+              risks={realRisks}
               onReset={reset}
             />
           </div>

@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { StickyNote, AlertTriangle, ShieldCheck, FileText, Send } from "lucide-react";
 import type { TimelineEvent, TimelineType } from "../../telemetry/telemetryTypes";
 import { initialTimeline } from "../../telemetry/mockTelemetryData";
+import { API_BASE_URL } from "../../services/api";
+import { supabase } from "../../lib/supabase";
 import { sev } from "./ui";
 
 const TYPE_META: Record<TimelineType, { icon: React.FC<any>; color: string; bg: string }> = {
@@ -21,7 +23,7 @@ const timeAgo = (iso: string) => {
 };
 
 const EventRow: React.FC<{ ev: TimelineEvent }> = ({ ev }) => {
-  const m = TYPE_META[ev.type];
+  const m = TYPE_META[ev.type] || TYPE_META.NOTE;
   const Icon = m.icon;
   const isAlert = ev.type === "ALERT" && ev.level;
   const color = isAlert ? sev[ev.level!].dot : m.color;
@@ -57,23 +59,76 @@ export const OperationalTimeline: React.FC<{ wellId: string; currentMD: number }
   const [filter, setFilter] = useState<"ALL" | TimelineType>("ALL");
   const [note, setNote] = useState("");
 
-  useEffect(() => { setEvents(initialTimeline(wellId)); setFilter("ALL"); }, [wellId]);
+  const loadTimeline = useCallback(async () => {
+    try {
+      const headers: Record<string, string> = {};
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.access_token) {
+        headers["Authorization"] = `Bearer ${data.session.access_token}`;
+      }
+      const res = await fetch(`${API_BASE_URL}/api/wells/${encodeURIComponent(wellId)}/timeline`, { headers });
+      if (res.ok) {
+        const body = await res.json();
+        if (body && body.timeline_events && body.timeline_events.length > 0) {
+          const mapped: TimelineEvent[] = body.timeline_events.map((e: any) => ({
+            id: e.id || e.event_id || `ev-${Math.random()}`,
+            type: (e.category || e.type || "NOTE") as TimelineType,
+            title: e.title || e.action || "Timeline Event",
+            description: e.description || e.note_text || e.details || "",
+            timestamp: e.timestamp || e.created_at || new Date().toISOString(),
+            measuredDepth: e.md || e.current_md || currentMD || 0,
+            source: e.source || e.actor_role || "Drilling Console",
+            level: e.level || (e.severity === "CRITICAL" ? "CRITICAL" : e.severity === "HIGH" ? "WATCH" : undefined),
+          }));
+          setEvents(mapped);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to local
+    }
+    setEvents(initialTimeline(wellId));
+  }, [wellId, currentMD]);
+
+  useEffect(() => {
+    loadTimeline();
+    setFilter("ALL");
+  }, [wellId, loadTimeline]);
+
+  const postNote = async () => {
+    const text = note.trim();
+    if (!text) return;
+    try {
+      const headers: Record<string, string> = {};
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.access_token) {
+        headers["Authorization"] = `Bearer ${data.session.access_token}`;
+      }
+      const url = `${API_BASE_URL}/api/wells/${encodeURIComponent(wellId)}/timeline/notes?note_text=${encodeURIComponent(text)}&current_md=${currentMD || 0}`;
+      await fetch(url, { method: "POST", headers });
+    } catch {
+      // Continue
+    }
+
+    setEvents((prev) => [
+      {
+        id: `note-${Date.now()}`,
+        type: "NOTE",
+        title: "Operator shift note",
+        description: text,
+        timestamp: new Date().toISOString(),
+        measuredDepth: currentMD,
+        source: "Drilling Engineer",
+      },
+      ...prev,
+    ]);
+    setNote("");
+  };
 
   const visible = useMemo(
     () => (filter === "ALL" ? events : events.filter((e) => e.type === filter)),
     [events, filter]
   );
-
-  const postNote = () => {
-    const text = note.trim();
-    if (!text) return;
-    setEvents((prev) => [
-      { id: `note-${Date.now()}`, type: "NOTE", title: "Shift note", description: text,
-        timestamp: new Date().toISOString(), measuredDepth: currentMD, source: "A. Mookerjee" },
-      ...prev,
-    ]);
-    setNote("");
-  };
 
   return (
     <div className="bg-white border border-[var(--border)] rounded-lg shadow-[0_1px_2px_rgba(16,32,58,0.04)] flex flex-col">
@@ -89,11 +144,11 @@ export const OperationalTimeline: React.FC<{ wellId: string; currentMD: number }
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") postNote(); }}
-            placeholder="Add an observation or shift note…"
+            placeholder="Add an observation or shift note to real timeline…"
             className="flex-1 px-3 py-2 rounded-md border border-[var(--border-strong)] text-[13px] text-[var(--text)] outline-none focus:border-[var(--blue)] focus:ring-2 focus:ring-[rgba(29,78,216,0.15)] transition"
           />
           <button onClick={postNote}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-[12px] font-semibold text-white shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-[12px] font-semibold text-white shrink-0 cursor-pointer"
             style={{ background: "var(--blue)" }}>
             <Send className="w-3.5 h-3.5" /> Post
           </button>
@@ -103,7 +158,7 @@ export const OperationalTimeline: React.FC<{ wellId: string; currentMD: number }
         <div className="mt-3 flex items-center gap-1.5 flex-wrap">
           {FILTERS.map((f) => (
             <button key={f} onClick={() => setFilter(f)}
-              className={"px-2.5 py-1 rounded text-[11px] font-semibold transition-colors " +
+              className={"px-2.5 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer " +
                 (filter === f ? "bg-[var(--navy)] text-white" : "bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)]")}>
               {f}
             </button>

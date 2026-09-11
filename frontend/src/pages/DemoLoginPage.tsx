@@ -1,27 +1,75 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
-import { Mail, Lock, ArrowRight, ShieldCheck, BarChart3, Users } from "lucide-react";
-import { useMockAuth } from "../mock/mockAuth";
+import { Mail, Lock, ArrowRight, ShieldCheck, BarChart3, Users, AlertCircle, CheckCircle2 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 type Mode = "LOGIN" | "SIGNUP" | "FORGOT";
 
 export const DemoLoginPage: React.FC = () => {
-  const { status, login } = useMockAuth();
+  const { status, login, signUp, resetPassword } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as any)?.from?.pathname || "/dashboard";
 
   const [mode, setMode] = useState<Mode>("LOGIN");
-  const [email, setEmail] = useState("a.mookerjee@oris.gov.in");
-  const [password, setPassword] = useState("demo1234");
+  const [email, setEmail] = useState("jayanthjay751@gmail.com");
+  const [password, setPassword] = useState("123456");
+  const [fullName, setFullName] = useState("");
   const [show, setShow] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   if (status === "authenticated") return <Navigate to={from} replace />;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login(email, password);
-    navigate(from, { replace: true });
+    setFormError(null);
+    setSuccessMsg(null);
+
+    if (!email.trim()) {
+      setFormError("Email address is required.");
+      return;
+    }
+
+    if (mode !== "FORGOT" && !password) {
+      setFormError("Password is required.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      if (mode === "LOGIN") {
+        const { error } = await login(email, password);
+        setLoading(false);
+        if (error) {
+          setFormError(error);
+        } else {
+          navigate(from, { replace: true });
+        }
+      } else if (mode === "SIGNUP") {
+        const { error } = await signUp(email, password, fullName || email.split("@")[0]);
+        setLoading(false);
+        if (error) {
+          setFormError(error);
+        } else {
+          setSuccessMsg("Account created successfully! You can now sign in.");
+          setMode("LOGIN");
+        }
+      } else if (mode === "FORGOT") {
+        const { error } = await resetPassword(email);
+        setLoading(false);
+        if (error) {
+          setFormError(error);
+        } else {
+          setSuccessMsg("Password reset email sent. Check your inbox.");
+        }
+      }
+    } catch (err: any) {
+      setLoading(false);
+      setFormError(err.message || "An unexpected error occurred.");
+    }
   };
 
   return (
@@ -70,7 +118,7 @@ export const DemoLoginPage: React.FC = () => {
             {(["LOGIN", "SIGNUP", "FORGOT"] as Mode[]).map((m) => (
               <button
                 key={m}
-                onClick={() => setMode(m)}
+                onClick={() => { setMode(m); setFormError(null); setSuccessMsg(null); }}
                 className={"pb-2.5 text-[13.5px] font-semibold relative transition-colors " +
                   (mode === m ? "text-[var(--blue)]" : "text-[var(--text-muted)] hover:text-[var(--text)]")}
               >
@@ -80,7 +128,32 @@ export const DemoLoginPage: React.FC = () => {
             ))}
           </div>
 
+          {formError && (
+            <div className="mt-4 p-3 rounded-md bg-red-50 border border-red-200 flex items-center gap-2 text-[12.5px] text-red-700">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="mt-4 p-3 rounded-md bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-[12.5px] text-emerald-700">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
           <form onSubmit={submit} className="mt-6 space-y-4">
+            {mode === "SIGNUP" && (
+              <div>
+                <label className="block text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Full Name</label>
+                <input
+                  type="text" value={fullName} onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Drilling Superintendent"
+                  className="w-full px-3 py-3 rounded-md border border-[var(--border-strong)] text-[14px] text-[var(--text)] outline-none focus:border-[var(--blue)] focus:ring-2 focus:ring-[rgba(29,78,216,0.15)] transition"
+                />
+              </div>
+            )}
+
             <div>
               <label className="block text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Email</label>
               <div className="relative">
@@ -88,6 +161,7 @@ export const DemoLoginPage: React.FC = () => {
                 <input
                   type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-11 pr-3 py-3 rounded-md border border-[var(--border-strong)] text-[14px] text-[var(--text)] outline-none focus:border-[var(--blue)] focus:ring-2 focus:ring-[rgba(29,78,216,0.15)] transition"
+                  required
                 />
               </div>
             </div>
@@ -100,6 +174,7 @@ export const DemoLoginPage: React.FC = () => {
                   <input
                     type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-11 pr-3 py-3 rounded-md border border-[var(--border-strong)] text-[14px] text-[var(--text)] outline-none focus:border-[var(--blue)] focus:ring-2 focus:ring-[rgba(29,78,216,0.15)] transition"
+                    required
                   />
                 </div>
                 <label className="mt-2 flex items-center gap-2 text-[12.5px] text-[var(--text-muted)] cursor-pointer">
@@ -111,16 +186,17 @@ export const DemoLoginPage: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full flex items-center justify-between px-5 py-3 rounded-md text-white font-semibold text-[14px] transition-all"
+              disabled={loading}
+              className="w-full flex items-center justify-between px-5 py-3 rounded-md text-white font-semibold text-[14px] transition-all disabled:opacity-50 cursor-pointer"
               style={{ background: "linear-gradient(135deg,#3b82f6,#1d4ed8)", boxShadow: "0 8px 22px rgba(29,78,216,0.25)" }}
             >
-              <span>{mode === "LOGIN" ? "Sign In" : mode === "SIGNUP" ? "Create Account" : "Send Reset Link"}</span>
+              <span>{loading ? "Authenticating..." : mode === "LOGIN" ? "Sign In" : mode === "SIGNUP" ? "Create Account" : "Send Reset Link"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           <p className="mt-5 text-[11.5px] text-[var(--text-faint)] text-center">
-            Demo access — authentication is mocked for this prototype.
+            Secured by Supabase Cloud Authentication &amp; RBAC Token Authority.
           </p>
         </div>
       </div>

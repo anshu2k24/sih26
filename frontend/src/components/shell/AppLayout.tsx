@@ -1,7 +1,7 @@
 import React from "react";
 import { Outlet, Navigate, useLocation, NavLink } from "react-router-dom";
 import { TopNav } from "./TopNav";
-import { useMockAuth } from "../../mock/mockAuth";
+import { useAuth } from "../../context/AuthContext";
 
 const Footer: React.FC = () => (
   <footer className="mt-12 border-t border-[var(--border)] bg-white">
@@ -13,18 +13,29 @@ const Footer: React.FC = () => (
         </span>
       </div>
       <div className="flex items-center gap-5 text-[12px] text-[var(--text-muted)]">
-        <NavLink to="/documents" className="hover:text-[var(--blue)] transition-colors">Documents</NavLink>
-        <NavLink to="/reports" className="hover:text-[var(--blue)] transition-colors">Reports</NavLink>
-        <span className="text-[var(--text-faint)]">Volve USROP Telemetry Replay — demonstration data</span>
+        <NavLink to="/map" className="hover:text-[var(--blue)] transition-colors">Map</NavLink>
+        <NavLink to="/live" className="hover:text-[var(--blue)] transition-colors">Live Telemetry</NavLink>
+        <span className="text-[var(--text-faint)]">Authentic Equinor Volve USROP Telemetry &amp; Offset Well Intelligence</span>
       </div>
     </div>
   </footer>
 );
 
-/** Protected layout: TopNav + routed content + footer. Uses demo auth. */
+/** Protected layout: TopNav + routed content + footer. Uses real Supabase Auth. */
 export const AppLayout: React.FC = () => {
-  const { status } = useMockAuth();
+  const { status } = useAuth();
   const location = useLocation();
+
+  if (status === "initializing") {
+    return (
+      <div className="min-h-screen grid place-items-center bg-[var(--bg)]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 rounded-full border-2 border-[var(--blue)] border-t-transparent animate-spin" />
+          <span className="text-[13px] font-semibold text-[var(--navy)]">Initializing ORIS security context...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (status !== "authenticated") {
     return <Navigate to="/login" state={{ from: location }} replace />;

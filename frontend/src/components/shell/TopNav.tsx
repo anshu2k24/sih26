@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Bell, LogOut, User, Menu, X, Search } from "lucide-react";
+import { ChevronDown, Bell, LogOut, User, Menu, X, Search, MapPin } from "lucide-react";
 import { navItems, type NavItem } from "../../mock/nav";
 import { notifications } from "../../mock/alerts";
-import { useMockAuth } from "../../mock/mockAuth";
+import { useAuth } from "../../context/AuthContext";
+import { useActiveWell } from "../../context/ActiveWellContext";
 
 /* ── Live IST clock for the utility strip ─────────────────────────────── */
 function useClock() {
@@ -140,7 +141,7 @@ const NotificationsMenu: React.FC = () => {
             ))}
             <button
               onClick={() => { setOpen(false); navigate("/alerts"); }}
-              className="w-full px-4 py-2.5 text-[12px] font-semibold text-[var(--blue)] hover:bg-[var(--surface-2)] transition-colors"
+              className="w-full px-4 py-2.5 text-[12px] font-semibold text-[var(--blue)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
             >
               View all alerts →
             </button>
@@ -155,41 +156,45 @@ const NotificationsMenu: React.FC = () => {
 const ProfileMenu: React.FC = () => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { profile, logout } = useMockAuth();
+  const { profile, user, logout } = useAuth();
   const navigate = useNavigate();
+
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
+
+  const displayName = profile?.full_name || user?.email?.split("@")[0] || "Operator";
+  const displayEmail = user?.email || profile?.email || "operator@oris.gov.in";
+  const initials = (profile?.full_name ? profile.full_name.split(" ").map((w: string) => w[0]).join("") : displayEmail.slice(0, 2)).toUpperCase().slice(0, 2);
+  const displayRole = profile?.role || "DRILLING_ENGINEER";
+
   return (
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2.5 pl-1.5 pr-2.5 h-9 rounded-md border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors"
+        className="flex items-center gap-2.5 pl-1.5 pr-2.5 h-9 rounded-md border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
       >
         <span className="w-6 h-6 grid place-items-center rounded bg-[var(--navy)] text-white text-[11px] font-bold">
-          {profile?.initials ?? "–"}
+          {initials}
         </span>
         <span className="hidden sm:flex flex-col items-start leading-tight">
-          <span className="text-[12.5px] font-semibold text-[var(--text)]">{profile?.name ?? "Guest"}</span>
-          <span className="text-[10.5px] text-[var(--text-faint)]">{profile?.role ?? ""}</span>
+          <span className="text-[12.5px] font-semibold text-[var(--text)]">{displayName}</span>
+          <span className="text-[10.5px] text-[var(--text-faint)]">{displayRole}</span>
         </span>
         <ChevronDown className="w-3.5 h-3.5 text-[var(--text-faint)]" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full pt-2 w-56 z-50" style={{ animation: "oris-fade-in 120ms ease-out" }}>
+        <div className="absolute right-0 top-full pt-2 w-64 z-50" style={{ animation: "oris-fade-in 120ms ease-out" }}>
           <div className="bg-white border border-[var(--border)] rounded-md shadow-[0_16px_40px_rgba(16,32,58,0.14)] overflow-hidden">
             <div className="px-4 py-3 border-b border-[var(--border)]">
-              <div className="text-[13px] font-semibold text-[var(--text)]">{profile?.name}</div>
-              <div className="text-[11.5px] text-[var(--text-muted)]">{profile?.email}</div>
+              <div className="text-[13px] font-semibold text-[var(--text)]">{displayName}</div>
+              <div className="text-[11.5px] text-[var(--text-muted)] truncate">{displayEmail}</div>
             </div>
-            <button className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors">
-              <User className="w-4 h-4 text-[var(--text-muted)]" /> Profile & preferences
-            </button>
             <button
-              onClick={() => { logout(); navigate("/login"); }}
-              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-[var(--crit)] hover:bg-[var(--surface-2)] transition-colors border-t border-[var(--border)]"
+              onClick={async () => { await logout(); navigate("/login"); }}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-[var(--crit)] hover:bg-[var(--surface-2)] transition-colors border-t border-[var(--border)] cursor-pointer"
             >
               <LogOut className="w-4 h-4" /> Sign out
             </button>
@@ -204,6 +209,8 @@ const ProfileMenu: React.FC = () => {
 export const TopNav: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const { selectedWell } = useActiveWell();
+
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -248,6 +255,16 @@ export const TopNav: React.FC = () => {
 
           {/* Right cluster */}
           <div className="flex items-center gap-2.5">
+            {/* Active well badge */}
+            <NavLink
+              to="/map"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--blue)] text-[12px] font-semibold text-[var(--navy)] transition-colors"
+              title="Active Well Context — Click to inspect on Map"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[var(--blue)]" />
+              <span>{selectedWell}</span>
+            </NavLink>
+
             <button
               className="hidden md:grid w-9 h-9 place-items-center rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--blue)] hover:border-[var(--border-strong)] transition-colors"
               title="Search"
@@ -266,27 +283,42 @@ export const TopNav: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile nav */}
+        {/* Mobile dropdown */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-[var(--border)] bg-white">
-            <div className="max-w-[1400px] mx-auto px-5 py-2">
-              {navItems.map((item) =>
-                item.children ? (
-                  <div key={item.label} className="py-1">
-                    <div className="px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--text-faint)]">{item.label}</div>
+          <div className="lg:hidden border-t border-[var(--border)] px-5 py-4 space-y-3 bg-white">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+              <span className="text-[12px] text-[var(--text-muted)]">Active Well Context:</span>
+              <span className="font-bold text-[var(--navy)]">{selectedWell}</span>
+            </div>
+            {navItems.map((item) => (
+              <div key={item.label}>
+                {item.children ? (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--text-faint)]">
+                      {item.label}
+                    </div>
                     {item.children.map((c) => (
-                      <NavLink key={c.to} to={c.to} className="block px-2 py-2 text-[14px] text-[var(--text)] hover:text-[var(--blue)]">
+                      <NavLink
+                        key={c.to}
+                        to={c.to}
+                        onClick={() => setMobileOpen(false)}
+                        className="block py-1.5 text-[14px] text-[var(--text)] hover:text-[var(--blue)]"
+                      >
                         {c.label}
                       </NavLink>
                     ))}
                   </div>
                 ) : (
-                  <NavLink key={item.to} to={item.to!} className="block px-2 py-2.5 text-[14px] font-medium text-[var(--text)] hover:text-[var(--blue)] border-b border-[var(--border)] last:border-b-0">
+                  <NavLink
+                    to={item.to!}
+                    onClick={() => setMobileOpen(false)}
+                    className="block py-1.5 text-[14px] font-medium text-[var(--text)] hover:text-[var(--blue)]"
+                  >
                     {item.label}
                   </NavLink>
-                )
-              )}
-            </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>
