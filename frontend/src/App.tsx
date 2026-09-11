@@ -9,6 +9,7 @@ import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { LiveTelemetryPage } from "./pages/LiveTelemetryPage";
 import { MapPage } from "./pages/MapPage";
+import { WellsPage } from "./pages/WellsPage";
 
 /* Lightweight unauthorized view (kept simple for the prototype) */
 function UnauthorizedView() {
@@ -43,7 +44,8 @@ export function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/live" element={<LiveTelemetryPage />} />
               <Route path="/map" element={<MapPage />} />
-              <Route path="/wells" element={<PlaceholderPage title="Wells Inventory" description="Browse, search, select and compare wells; start/pause/resume simulation." />} />
+              <Route path="/wells" element={<WellsPage />} />
+              <Route path="/wells/:wellId" element={<WellsPage />} />
               <Route path="/incidents" element={<PlaceholderPage title="Incidents & Risk" description="ML anomaly classification, hazard visualisation, risk predictions and incident history." />} />
               <Route path="/documents" element={<PlaceholderPage title="Documents & Knowledge Hub" description="Technical documents, well records, searchable knowledge base and handwritten-note OCR review." />} />
               <Route path="/alerts" element={<PlaceholderPage title="Alerts" description="Real-time alerts, severity classification, notifications and alert history." />} />
