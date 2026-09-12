@@ -57,16 +57,27 @@ export const API_BASE_URL =
 export async function fetchWells(): Promise<WellItem[]> {
   try {
     const res = await authFetch(`${API_BASE_URL}/api/wells`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data: WellsResponse = await res.json();
-    return data.wells;
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${API_BASE_URL}/api/wells`);
+    const data: WellsResponse | WellItem[] = await res.json();
+    // Accept either { wells: [...] } (documented shape) or a bare [...] array.
+    // NEVER slice/limit — the count must come entirely from the backend.
+    const wells: WellItem[] = Array.isArray(data)
+      ? data
+      : Array.isArray((data as WellsResponse)?.wells)
+      ? (data as WellsResponse).wells
+      : [];
+    console.log(`[fetchWells] Total wells received: ${wells.length} (from ${API_BASE_URL}/api/wells)`);
+    return wells;
   } catch (err) {
-    console.error("fetchWells error:", err);
-    return [
-      { well_id: "15/9-F-15", status: "available" },
-      { well_id: "15/9-F-14", status: "available" },
-      { well_id: "15/9-F-9 A", status: "available" }
-    ];
+    // Do NOT fabricate wells here. Returning a hardcoded list would make the
+    // UI silently show a wrong, fixed count when the backend is unreachable or
+    // returns 401. Surface the failure and let the UI reflect the real state.
+    console.error(
+      `[fetchWells] Failed to load wells from ${API_BASE_URL}/api/wells — ` +
+        `check the backend is running and reachable, and that you are authenticated. Error:`,
+      err
+    );
+    return [];
   }
 }
 
