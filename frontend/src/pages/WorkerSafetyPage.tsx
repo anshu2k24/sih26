@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useDrillingStream } from '../hooks/useDrillingStream';
 import { useBluetoothAlerts } from '../hooks/useBluetoothAlerts';
@@ -12,14 +12,31 @@ import {
   type DrillAlert,
 } from '../services/storageService';
 import { logAlertAcknowledgement, fetchWells } from '../services/workerApiService';
+import {
+  ShieldAlert,
+  Radio,
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Volume2,
+  HardHat,
+  Cpu,
+  Wifi,
+  Trash2,
+  Check,
+  Smartphone,
+  Gauge,
+  MapPin,
+  Clock,
+  Layers
+} from 'lucide-react';
 import '../styles/dashboard.css';
 
-
 const SEV_CFG = {
-  CRITICAL: { bg: '#7f1d1d', border: '#ef4444', glow: '#ef4444', label: 'CRITICAL ANOMALY', icon: '🚨' },
-  HIGH:     { bg: '#78350f', border: '#f97316', glow: '#f97316', label: 'HIGH RISK',        icon: '⚡' },
-  MEDIUM:   { bg: '#713f12', border: '#eab308', glow: '#eab308', label: 'MEDIUM RISK',      icon: '⚠️' },
-  LOW:      { bg: '#1e3a5f', border: '#3b82f6', glow: '#3b82f6', label: 'LOW RISK',         icon: 'ℹ️' },
+  CRITICAL: { bg: 'rgba(239, 68, 68, 0.1)', border: '#ef4444', text: '#dc2626', icon: ShieldAlert, label: 'CRITICAL ANOMALY' },
+  HIGH:     { bg: 'rgba(249, 115, 22, 0.1)', border: '#f97316', text: '#ea580c', icon: AlertTriangle, label: 'HIGH RISK' },
+  MEDIUM:   { bg: 'rgba(234, 179, 8, 0.1)', border: '#eab308', text: '#ca8a04', icon: Activity, label: 'MEDIUM RISK' },
+  LOW:      { bg: 'rgba(59, 130, 246, 0.1)', border: '#3b82f6', text: '#2563eb', icon: CheckCircle2, label: 'LOW RISK' },
 };
 
 function fmt(v: number | null | undefined, dec = 1) {
@@ -42,7 +59,6 @@ export function WorkerSafetyPage() {
   const [showBlePanel, setShowBlePanel] = useState(false);
   const alertQueueRef = useRef<DrillAlert[]>([]);
   const showingRef = useRef(false);
-  // Whether audio has been unlocked (requires a user gesture first)
   const audioUnlockedRef = useRef(false);
 
   const userName = profile?.full_name || user?.email || 'Field Operator';
@@ -56,7 +72,7 @@ export function WorkerSafetyPage() {
       if (wells && wells.length > 0) {
         setAvailableWells(wells);
         const params = new URLSearchParams(window.location.search);
-        const urlWell = params.get('well');
+        const urlWell = params.get('urlWell');
         if (urlWell && wells.includes(urlWell)) {
           setSelectedWell(urlWell);
         } else if (!selectedWell || !wells.includes(selectedWell)) {
@@ -100,31 +116,24 @@ export function WorkerSafetyPage() {
   }, [activeAlert]);
 
   const handleHighAlert = useCallback((alert: DrillAlert) => {
-    // Ignore any zero-depth telemetry alerts (unless it's a surface BLE zone alert)
     if (alert.md <= 0 && !alert.id.startsWith('ble-')) return;
-
-    // Prevent duplicate re-enqueuing if alert is already active or in queue
     if (alertQueueRef.current.some((a) => a.id === alert.id) || activeAlert?.id === alert.id) {
       return;
     }
 
-    // Save to local storage for persistence across reloads & offline
     saveAlertToHistory(alert);
 
-    // Save to state
     setAlertHistory((prev) => {
       const filtered = prev.filter((a) => a.id !== alert.id);
       return [alert, ...filtered].slice(0, 200);
     });
 
-    // Queue for active overlay presentation
     alertQueueRef.current.push(alert);
     if (!showingRef.current) {
       showingRef.current = true;
       setActiveAlert(alertQueueRef.current[0]);
     }
 
-    // Sound + vibration (only after user has interacted — gesture requirement)
     if (audioUnlockedRef.current) {
       playAlertSound(alert.severity);
     }
@@ -138,7 +147,6 @@ export function WorkerSafetyPage() {
     onHighAlert: handleHighAlert,
   });
 
-  // Unified BLE Alert Receiver
   const handleBleAlert = useCallback(
     (bAlert: any) => {
       handleHighAlert({
@@ -154,7 +162,6 @@ export function WorkerSafetyPage() {
     [selectedWell, latest?.md, currentMd, handleHighAlert]
   );
 
-  // Web Bluetooth Safety Beacon Integration
   const {
     connectionState: bleState,
     connect: connectBle,
@@ -164,13 +171,11 @@ export function WorkerSafetyPage() {
   async function dismissAlert() {
     const current = alertQueueRef.current[0];
     if (current) {
-      // Immediate optimistic update with LOCAL_ONLY
       acknowledgeAlertInHistory(current.id, 'LOCAL_ONLY');
       setAlertHistory((prev) =>
         prev.map((a) => (a.id === current.id ? { ...a, acknowledged: true, ackStatus: 'LOCAL_ONLY' } : a))
       );
 
-      // Log acknowledgement to backend API for 2-way web sync
       try {
         const confirmed = await logAlertAcknowledgement({
           workerId: user?.email || userName,
@@ -188,7 +193,7 @@ export function WorkerSafetyPage() {
           );
         }
       } catch {
-        // Keeps 'LOCAL_ONLY' ackStatus
+        // Keeps LOCAL_ONLY
       }
     }
 
@@ -207,154 +212,110 @@ export function WorkerSafetyPage() {
     setAlertHistory([]);
   }
 
-  // Unlock audio on first user interaction
   function unlockAudio() {
     audioUnlockedRef.current = true;
   }
 
   const riskPct = (mlState?.risk_score ?? 0) * 100;
   const riskColor = riskPct >= 85 ? '#ef4444' : riskPct >= 65 ? '#f97316' : riskPct >= 40 ? '#eab308' : '#10b981';
-
-  const wsColor = wsStatus === 'live' ? '#10b981' : wsStatus === 'connecting' ? '#f59e0b' : '#ef4444';
-  const wsLabel = wsStatus === 'live' ? `REPLAY · ${speed}x` : wsStatus === 'connecting' ? 'CONNECTING…' : 'DISCONNECTED';
-
   const isMonitoringActive = wsStatus === 'live' || bleState.connected;
   const currentDepth = latest?.md ?? (currentMd > 0 ? currentMd : 0);
   const maxDepth = Math.max(3500, Math.ceil((currentDepth * 1.05) / 100) * 100);
-  const bleDotColor = bleState.connected
-    ? '#10b981'
-    : bleState.lifecycle === 'CONNECTING'
-    ? '#f59e0b'
-    : bleState.lifecycle === 'ERROR'
-    ? '#ef4444'
-    : '#64748b';
-  const bleLabel = bleState.connected
-    ? 'BLE: CONNECTED'
-    : bleState.lifecycle === 'CONNECTING'
-    ? 'BLE: CONNECTING…'
-    : bleState.lifecycle === 'BLUETOOTH_UNAVAILABLE'
-    ? 'BLE: UNAVAILABLE'
-    : bleState.lifecycle === 'ERROR'
-    ? 'BLE: ERROR'
-    : 'BLE: NOT CONNECTED';
 
   return (
-    <div className="dash-root" onClick={unlockAudio}>
-      {/* ── Full-screen Alert Overlay ── */}
+    <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-6" onClick={unlockAudio}>
+      {/* ── Critical Alert Modal Overlay ── */}
       {activeAlert && (
-        <div
-          className={`alert-overlay ${activeAlert.severity === 'CRITICAL' ? 'alert-overlay--critical' : ''}`}
-          style={{ '--glow': SEV_CFG[activeAlert.severity].glow } as React.CSSProperties}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md animate-fadeIn">
           <div
-            className="alert-card"
-            style={{
-              background: SEV_CFG[activeAlert.severity].bg,
-              borderColor: SEV_CFG[activeAlert.severity].border,
-              boxShadow: `0 0 60px ${SEV_CFG[activeAlert.severity].glow}44, 0 0 120px ${SEV_CFG[activeAlert.severity].glow}22`,
-            }}
+            className="w-full max-w-lg rounded-2xl p-6 bg-white border-2 shadow-2xl space-y-5 animate-scaleUp"
+            style={{ borderColor: SEV_CFG[activeAlert.severity].border }}
           >
-            <div className="alert-badge-row">
-              <span className="alert-badge" style={{ background: SEV_CFG[activeAlert.severity].border }}>
-                {SEV_CFG[activeAlert.severity].icon} {SEV_CFG[activeAlert.severity].label}
-              </span>
-              {activeAlert.severity === 'CRITICAL' && <span className="alert-blink">● LIVE</span>}
+            <div className="flex items-center justify-between">
+              <div
+                className="px-3 py-1 rounded-full text-xs font-bold font-mono inline-flex items-center gap-1.5"
+                style={{
+                  background: SEV_CFG[activeAlert.severity].bg,
+                  color: SEV_CFG[activeAlert.severity].text,
+                  border: `1px solid ${SEV_CFG[activeAlert.severity].border}`,
+                }}
+              >
+                <ShieldAlert className="w-4 h-4 animate-bounce" />
+                {SEV_CFG[activeAlert.severity].label}
+              </div>
+              {activeAlert.severity === 'CRITICAL' && (
+                <span className="text-xs font-bold text-red-600 animate-pulse tracking-wider">● LIVE HAZARD</span>
+              )}
             </div>
 
-            <h1 className="alert-type" style={{ color: SEV_CFG[activeAlert.severity].border }}>
-              {activeAlert.title}
-            </h1>
-
-            <div className="alert-zone">
-              <span className="alert-zone-label">Well</span>
-              <span className="alert-zone-value">{activeAlert.wellId}</span>
-              <span className="alert-zone-label" style={{ marginLeft: 12 }}>MD</span>
-              <span className="alert-zone-value">
-                {(activeAlert.md > 0 ? activeAlert.md : (latest?.md ?? currentMd ?? 0)).toFixed(1)} m
-              </span>
+            <div>
+              <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{activeAlert.title}</h2>
+              <div className="mt-2 flex items-center gap-4 text-xs font-semibold text-slate-500 font-mono">
+                <span>Well: <strong className="text-slate-800">{activeAlert.wellId}</strong></span>
+                <span>Depth: <strong className="text-slate-800">{(activeAlert.md > 0 ? activeAlert.md : (latest?.md ?? currentMd ?? 0)).toFixed(1)} m</strong></span>
+              </div>
             </div>
 
-            <p className="alert-message">{activeAlert.description}</p>
-            <p className="alert-ts">{activeAlert.timestamp.toLocaleTimeString()}</p>
+            <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200">
+              {activeAlert.description}
+            </p>
+
+            <div className="flex items-center justify-between text-xs text-slate-400 font-mono pt-1">
+              <span>Time: {activeAlert.timestamp.toLocaleTimeString()}</span>
+              {alertQueueRef.current.length > 1 && (
+                <span className="text-amber-600 font-bold">+{alertQueueRef.current.length - 1} more alert(s) queued</span>
+              )}
+            </div>
 
             <button
-              id="alert-dismiss-btn"
-              className="alert-dismiss-btn"
-              style={{ borderColor: SEV_CFG[activeAlert.severity].border, color: SEV_CFG[activeAlert.severity].border }}
               onClick={dismissAlert}
+              className="w-full py-3.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all active:scale-[0.99]"
+              style={{ background: SEV_CFG[activeAlert.severity].border }}
             >
-              ACKNOWLEDGE & PROCEED SAFELY
+              ACKNOWLEDGE &amp; PROCEED SAFELY
             </button>
-
-            {alertQueueRef.current.length > 1 && (
-              <p className="alert-queue-note">
-                +{alertQueueRef.current.length - 1} more alert{alertQueueRef.current.length > 2 ? 's' : ''} queued
-              </p>
-            )}
           </div>
         </div>
       )}
 
-      {/* ── Header ── */}
-      <header className="dash-header">
-        <div className="dash-header-left">
-          <div className="dash-logo">
-            <svg viewBox="0 0 100 100" width="28" height="28">
-              <defs>
-                <linearGradient id="hg2" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#f59e0b" />
-                  <stop offset="100%" stopColor="#ef4444" />
-                </linearGradient>
-              </defs>
-              <path d="M50 5 L90 25 L90 55 C90 75 72 90 50 97 C28 90 10 75 10 55 L10 25 Z" fill="url(#hg2)" />
-              <text x="50" y="62" textAnchor="middle" fontFamily="Arial" fontSize="36" fontWeight="bold" fill="white">!</text>
-            </svg>
+      {/* ── Page Header ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-[var(--blue)] flex items-center gap-1.5 mb-1">
+            <HardHat className="w-3.5 h-3.5" /> Worker Safety &amp; Hardware Gateway
           </div>
-          <div>
-            <p className="dash-app-name">Worker Safety Console</p>
-            <p className="dash-app-sub">eRTMAC-NWIS</p>
-          </div>
+          <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
+            Mobile Safety Console
+          </h1>
+          <p className="text-[14px] text-[var(--text-muted)] mt-1">
+            Real-time hazard notifications, Web Bluetooth (BLE) rig floor node pairing, audio alarms &amp; safety acknowledgments.
+          </p>
         </div>
-        <div className="dash-header-right">
-          {alertHistory.length > 0 && (
-            <span className="dash-alert-count">{alertHistory.length}</span>
-          )}
-          <button id="logout-btn" className="dash-logout-btn" onClick={logout}>⎋ Exit</button>
-        </div>
-      </header>
 
-      {/* ── Worker card ── */}
-      <div className="dash-worker-card">
-        <div className="dash-worker-avatar">{userName.charAt(0).toUpperCase()}</div>
-        <div className="dash-worker-info">
-          <p className="dash-worker-name">{userName}</p>
-          <p className="dash-worker-meta">{userRole} · {user?.email || userName}</p>
+        {/* Status badges */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowBlePanel((v) => !v)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold font-mono border transition-all flex items-center gap-2 ${
+              bleState.connected
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+            }`}
+          >
+            <Smartphone className="w-4 h-4" />
+            {bleState.connected ? `BLE: ${bleState.deviceName || 'CONNECTED'}` : 'BLE Beacon: Disconnected'}
+          </button>
+
+          <div className="px-3.5 py-2 rounded-lg text-xs font-semibold font-mono bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-2">
+            <Radio className="w-4 h-4 animate-pulse" />
+            {wsStatus === 'live' ? `WebSocket Replay (${speed}x)` : 'Connecting Stream...'}
+          </div>
         </div>
-        {/* WS live dot */}
-        <div className="dash-ws-pill" style={{ borderColor: wsColor + '44', background: wsColor + '11' }}>
-          <span className="dash-ws-dot" style={{ background: wsColor, boxShadow: `0 0 6px ${wsColor}` }} />
-          <span style={{ color: wsColor, fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{wsLabel}</span>
-        </div>
-        {/* BLE status button */}
-        <button
-          id="ble-toggle-btn"
-          className="dash-ws-pill"
-          style={{
-            borderColor: bleDotColor + '44',
-            background: bleDotColor + '11',
-            cursor: 'pointer',
-          }}
-          onClick={() => setShowBlePanel((s) => !s)}
-          title="Toggle BLE Safety Node Connection"
-        >
-          <span className="dash-ws-dot" style={{ background: bleDotColor, boxShadow: bleState.connected ? '0 0 6px #10b981' : 'none' }} />
-          <span style={{ color: bleDotColor, fontSize: '0.68rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{bleLabel}</span>
-        </button>
       </div>
 
-      {/* BLE Connection Drawer */}
+      {/* ── BLE Connection Panel Drawer ── */}
       {showBlePanel && (
-        <div style={{ padding: '8px 14px', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border)' }}>
+        <div className="bg-white border border-[var(--border)] rounded-xl p-5 shadow-sm">
           <ConnectionPanel
             state={bleState}
             onConnect={connectBle}
@@ -364,215 +325,187 @@ export function WorkerSafetyPage() {
         </div>
       )}
 
-      {/* Section 23: Safety Monitoring Inactive Warning */}
+      {/* ── Safety Monitoring Warning ── */}
       {!isMonitoringActive && (
-        <div className="safety-warning-banner" role="alert">
-          <span className="safety-warning-icon">⚠️</span>
-          <div className="safety-warning-text">
-            <strong>SAFETY MONITORING NOT ACTIVE</strong>
-            <p>
-              {wsStatus === 'connecting'
-                ? 'Connecting to real-time telemetry stream… Stand by.'
-                : 'Both WebSocket telemetry and BLE beacon are disconnected. Live hazards cannot be received.'}
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3 text-red-700 text-sm">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-red-600" />
+          <div>
+            <strong className="font-bold">SAFETY MONITORING INACTIVE</strong>
+            <p className="text-xs text-red-600 mt-0.5">
+              WebSocket stream and BLE beacon are disconnected. Live hazards cannot be received in real time.
             </p>
           </div>
         </div>
       )}
 
-      {/* ── Tabs ── */}
-      <div className="dash-tabs">
-        <button id="tab-status" className={`dash-tab ${tab === 'status' ? 'dash-tab--active' : ''}`} onClick={() => setTab('status')}>
-          📡 Volve Telemetry Replay
+      {/* ── Main Tab Navigation ── */}
+      <div className="flex border-b border-[var(--border)] gap-6 text-sm font-medium">
+        <button
+          onClick={() => setTab('status')}
+          className={`pb-3 transition-colors border-b-2 font-semibold ${
+            tab === 'status'
+              ? 'border-[var(--blue)] text-[var(--blue)]'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          📡 Live Telemetry &amp; ML Risk
         </button>
-        <button id="tab-history" className={`dash-tab ${tab === 'history' ? 'dash-tab--active' : ''}`} onClick={() => setTab('history')}>
-          📋 Alerts {alertHistory.length > 0 && <span className="dash-tab-badge">{alertHistory.length}</span>}
+        <button
+          onClick={() => setTab('history')}
+          className={`pb-3 transition-colors border-b-2 font-semibold flex items-center gap-2 ${
+            tab === 'history'
+              ? 'border-[var(--blue)] text-[var(--blue)]'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+          }`}
+        >
+          📋 Alert History {alertHistory.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 font-bold">
+              {alertHistory.length}
+            </span>
+          )}
         </button>
       </div>
 
-      {/* ── Content ── */}
-      <main className="dash-content">
-        {tab === 'status' && (
-          <>
-            {/* Live depth + well */}
-            <section className="dash-section">
-              <h2 className="dash-section-title">Active Well</h2>
-              <div className="drill-well-row">
-                <div>
-                  {availableWells.length > 1 ? (
-                    <select
-                      id="well-selector"
-                      className="drill-well-select"
-                      value={selectedWell}
-                      onChange={(e) => setSelectedWell(e.target.value)}
-                    >
-                      {!selectedWell && <option value="">Select a well</option>}
-                      {availableWells.map((w) => (
-                        <option key={w} value={w}>
-                          {w}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <div className="drill-well-name">{selectedWell || 'Select a well'}</div>
-                  )}
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: 3 }}>
-                    Real Volve historical telemetry — replayed in real time
-                  </div>
-                </div>
-                <div className="drill-md">
-                  <span className="drill-md-val">{fmt(latest?.md ?? (currentMd > 0 ? currentMd : null), 1)}</span>
-                  <span className="drill-md-unit">m MD</span>
-                </div>
+      {/* ── Tab Contents ── */}
+      {tab === 'status' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Active Well & Depth Card */}
+          <div className="bg-white border border-[var(--border)] rounded-xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Active Well</span>
+              <span className="text-xs font-mono text-[var(--blue)] font-bold">{selectedWell || '15/9-F-15'}</span>
+            </div>
+
+            {availableWells.length > 1 && (
+              <select
+                value={selectedWell}
+                onChange={(e) => setSelectedWell(e.target.value)}
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm font-semibold text-[var(--text)]"
+              >
+                {availableWells.map((w) => (
+                  <option key={w} value={w}>{w}</option>
+                ))}
+              </select>
+            )}
+
+            <div className="pt-2">
+              <div className="text-3xl font-extrabold font-mono text-[var(--text)]">
+                {fmt(latest?.md ?? (currentMd > 0 ? currentMd : null), 1)} <span className="text-sm text-slate-400 font-normal">m MD</span>
               </div>
-              {/* Depth progress bar */}
-              <div className="drill-depth-bar-bg">
+              <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
                 <div
-                  className="drill-depth-bar-fill"
+                  className="h-full bg-blue-600 rounded-full transition-all duration-700"
                   style={{ width: `${Math.min(100, (currentDepth / maxDepth) * 100)}%` }}
                 />
               </div>
-              <p className="drill-depth-label">TVD: {fmt(latest?.tvd, 1)} m · Max Depth: {maxDepth} m</p>
-            </section>
-
-            {/* ML Risk Gauge */}
-            <section className="dash-section">
-              <h2 className="dash-section-title">ML Risk Score</h2>
-              <div className="risk-gauge-wrap">
-                <div className="risk-pct" style={{ color: riskColor }}>
-                  {mlState?.risk_score != null ? `${riskPct.toFixed(0)}%` : '--'}
-                </div>
-                <div className="risk-bar-bg">
-                  <div
-                    className="risk-bar-fill"
-                    style={{
-                      width: `${riskPct}%`,
-                      background: riskColor,
-                      boxShadow: riskPct >= 65 ? `0 0 12px ${riskColor}` : 'none',
-                    }}
-                  />
-                </div>
-                <p className="risk-label" style={{ color: riskColor }}>
-                  {mlState?.status === 'SUCCESS'
-                    ? riskPct >= 85 ? '⚠️ ANOMALY — Verify all channels'
-                    : riskPct >= 65 ? '⚡ Elevated risk — Monitor closely'
-                    : '✅ Normal operating envelope'
-                    : mlState?.gate_reason ?? 'Waiting for data…'}
-                </p>
+              <div className="flex justify-between text-xs text-[var(--text-muted)] font-mono mt-2">
+                <span>TVD: {fmt(latest?.tvd, 1)} m</span>
+                <span>Target: {maxDepth} m</span>
               </div>
-              {mlState?.features_constructed != null && (
-                <p className="risk-features">
-                  {mlState.features_constructed} features constructed
-                </p>
-              )}
-            </section>
-
-            {/* Live sensor readings */}
-            <section className="dash-section">
-              <h2 className="dash-section-title">Live Sensor Readings</h2>
-              <div className="sensor-grid">
-                {[
-                  { label: 'ROP',   val: fmt(latest?.rop, 1),         unit: 'm/h' },
-                  { label: 'WOB',   val: fmt(latest?.wob, 1),         unit: 'kN'  },
-                  { label: 'RPM',   val: fmt(latest?.rpm, 0),         unit: 'rpm' },
-                  { label: 'SPP',   val: fmt(latest?.spp, 0),         unit: 'bar' },
-                  { label: 'Torque',val: fmt(latest?.torque, 1),      unit: 'kNm' },
-                  { label: 'Flow',  val: fmt(latest?.flow_in, 0),     unit: 'L/m' },
-                  { label: 'Mudρ', val: fmt(latest?.mud_density, 2),  unit: 'g/cc'},
-                ].map((s) => (
-                  <div className="sensor-card" key={s.label}>
-                    <span className="sensor-label">{s.label}</span>
-                    <span className="sensor-val">{s.val}</span>
-                    <span className="sensor-unit">{s.unit}</span>
-                  </div>
-                ))}
-              </div>
-              {latest?.timestamp && (
-                <p className="sensor-ts">Last update: {new Date(latest.timestamp).toLocaleTimeString()}</p>
-              )}
-            </section>
-
-            {/* Spark mini chart — last 50 MD readings */}
-            {history.length > 1 && (
-              <section className="dash-section">
-                <h2 className="dash-section-title">ROP Trend (last {Math.min(history.length, 50)} samples)</h2>
-                <SparkLine data={history.slice(-50).map(h => h.rop ?? 0)} color="#f59e0b" />
-              </section>
-            )}
-          </>
-        )}
-
-        {tab === 'history' && (
-          <section className="dash-section">
-            <div className="hist-header-row">
-              <span className="hist-count">{alertHistory.length} alert{alertHistory.length !== 1 ? 's' : ''}</span>
-              {alertHistory.length > 0 && (
-                <button id="hist-clear-btn" className="hist-clear-btn" onClick={handleClearHistory}>
-                  Clear
-                </button>
-              )}
             </div>
-            {alertHistory.length === 0 ? (
-              <div className="hist-empty">
-                <span>🛡️</span>
-                <p>No alerts yet — all systems nominal.</p>
+          </div>
+
+          {/* ML Anomaly Risk Card */}
+          <div className="bg-white border border-[var(--border)] rounded-xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">ML Anomaly Risk</span>
+              <span className="text-xs font-mono font-bold" style={{ color: riskColor }}>
+                {mlState?.status === 'SUCCESS' ? 'MODEL ACTIVE' : 'REPLAY MODE'}
+              </span>
+            </div>
+
+            <div>
+              <div className="text-4xl font-black font-mono" style={{ color: riskColor }}>
+                {mlState?.risk_score != null ? `${riskPct.toFixed(0)}%` : '--'}
               </div>
-            ) : (
-              <ul className="hist-list">
-                {alertHistory.map((a) => (
-                  <li key={a.id} className="hist-item">
-                    <span
-                      className="hist-sev"
-                      style={{ background: SEV_CFG[a.severity].border + '22', color: SEV_CFG[a.severity].border, borderColor: SEV_CFG[a.severity].border + '55' }}
-                    >
-                      {a.severity}
-                    </span>
-                    <div className="hist-body">
-                      <p className="hist-title">{a.title}</p>
-                      <p className="hist-desc">{a.description.slice(0, 80)}{a.description.length > 80 ? '…' : ''}</p>
-                      <p className="hist-well">Well: {a.wellId} · MD {a.md.toFixed(1)} m</p>
+              <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${riskPct}%`, background: riskColor }}
+                />
+              </div>
+              <p className="text-xs font-semibold mt-2" style={{ color: riskColor }}>
+                {mlState?.status === 'SUCCESS'
+                  ? riskPct >= 85 ? '⚠️ ANOMALY DETECTED — Verify drill parameters'
+                  : riskPct >= 65 ? '⚡ Elevated risk — Close monitoring advised'
+                  : '✓ Normal operating envelope'
+                  : mlState?.gate_reason ?? 'Awaiting data replay stream...'}
+              </p>
+            </div>
+          </div>
+
+          {/* Key Rig Parameters Grid */}
+          <div className="bg-white border border-[var(--border)] rounded-xl p-6 shadow-sm space-y-4">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Live Sensor Telemetry</span>
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              {[
+                { label: 'ROP', val: fmt(latest?.rop, 1), unit: 'm/h' },
+                { label: 'WOB', val: fmt(latest?.wob, 1), unit: 'kN' },
+                { label: 'RPM', val: fmt(latest?.rpm, 0), unit: 'rpm' },
+                { label: 'SPP', val: fmt(latest?.spp, 0), unit: 'bar' },
+                { label: 'Torque', val: fmt(latest?.torque, 1), unit: 'kNm' },
+                { label: 'Flow', val: fmt(latest?.flow_in, 0), unit: 'L/m' },
+              ].map((s) => (
+                <div key={s.label} className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-center">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{s.label}</div>
+                  <div className="text-base font-bold font-mono text-slate-800 mt-0.5">{s.val}</div>
+                  <div className="text-[10px] text-slate-400 font-mono">{s.unit}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Alert History Table */
+        <div className="bg-white border border-[var(--border)] rounded-xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <h3 className="text-sm font-bold text-[var(--text)]">Recorded Safety Alerts ({alertHistory.length})</h3>
+            {alertHistory.length > 0 && (
+              <button
+                onClick={handleClearHistory}
+                className="text-xs font-semibold text-red-600 hover:text-red-700 flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Clear History
+              </button>
+            )}
+          </div>
+
+          {alertHistory.length === 0 ? (
+            <div className="text-center py-12 text-slate-400 text-sm">
+              <CheckCircle2 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+              <p>No safety alerts logged yet — all parameters operating nominally.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {alertHistory.map((a) => (
+                <div key={a.id} className="py-3 flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-red-100 text-red-700">
+                        {a.severity}
+                      </span>
+                      <strong className="text-sm text-slate-800">{a.title}</strong>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{a.description}</p>
+                    <div className="text-[11px] font-mono text-slate-400 flex items-center gap-3 pt-1">
+                      <span>Well: {a.wellId}</span>
+                      <span>MD: {a.md.toFixed(1)} m</span>
                       {a.acknowledged && (
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            marginTop: 4,
-                            fontSize: '0.68rem',
-                            fontWeight: 600,
-                            padding: '2px 6px',
-                            borderRadius: 4,
-                            background: a.ackStatus === 'SERVER_CONFIRMED' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                            color: a.ackStatus === 'SERVER_CONFIRMED' ? '#10b981' : '#f59e0b',
-                            border: `1px solid ${a.ackStatus === 'SERVER_CONFIRMED' ? '#10b98144' : '#f59e0b44'}`,
-                          }}
-                        >
-                          {a.ackStatus === 'SERVER_CONFIRMED' ? '✅ Server Confirmed' : '⚠️ Local Ack Only'}
+                        <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                          <Check className="w-3 h-3" /> {a.ackStatus === 'SERVER_CONFIRMED' ? 'Server Confirmed' : 'Local Ack'}
                         </span>
                       )}
                     </div>
-                    <span className="hist-ts-sm">{a.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-      </main>
+                  </div>
+                  <span className="text-xs font-mono text-slate-400 whitespace-nowrap">
+                    {a.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
-  );
-}
-
-/* ── Tiny SVG sparkline ── */
-function SparkLine({ data, color }: { data: number[]; color: string }) {
-  if (data.length < 2) return null;
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1;
-  const W = 300, H = 60;
-  const points = data
-    .map((v, i) => `${(i / (data.length - 1)) * W},${H - ((v - min) / range) * H}`)
-    .join(' ');
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="spark-svg" preserveAspectRatio="none">
-      <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-    </svg>
   );
 }

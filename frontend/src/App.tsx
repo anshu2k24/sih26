@@ -5,7 +5,6 @@ import { AppLayout } from "./components/shell/AppLayout";
 import { ToastContainer } from "./components/ToastContainer";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DemoLoginPage } from "./pages/DemoLoginPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { LiveTelemetryPage } from "./pages/LiveTelemetryPage";
 import { MapPage } from "./pages/MapPage";
@@ -15,6 +14,7 @@ import { WorkerSafetyPage } from "./pages/WorkerSafetyPage";
 import { DocumentsPage } from "./pages/DocumentsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { RAGSearchPage } from "./pages/RAGSearchPage";
+import { RiskPage } from "./pages/RiskPage";
 
 /* Lightweight unauthorized view */
 function UnauthorizedView() {
@@ -52,7 +52,7 @@ export function App() {
               <Route path="/wells" element={<WellsPage />} />
               <Route path="/wells/:wellId" element={<WellsPage />} />
               <Route path="/worker-safety" element={<WorkerSafetyPage />} />
-              <Route path="/incidents" element={<PlaceholderPage title="Incidents & Risk" description="ML anomaly classification, hazard visualisation, risk predictions and incident history." />} />
+              <Route path="/incidents" element={<RiskPage />} />
               <Route path="/documents" element={<DocumentsPage />} />
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
