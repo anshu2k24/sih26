@@ -222,7 +222,7 @@ export const WellFieldViz: React.FC = () => {
       onMouseMove={onMove}
       onMouseLeave={onLeave}
       onClick={onClickField}
-      className="relative w-full h-[380px] sm:h-[460px] lg:h-[560px] overflow-hidden rounded-xl border border-[#12314e] bg-[#07121f] shadow-[0_20px_50px_rgba(8,20,40,0.35)] cursor-pointer"
+      className="relative w-full h-[420px] sm:h-[500px] lg:h-[620px] overflow-hidden rounded-xl border border-[#12314e] bg-[#07121f] shadow-[0_20px_50px_rgba(8,20,40,0.35)] cursor-pointer"
       title="Click any platform to switch the active well"
     >
       {/* Camera layer (image + rings move together) */}

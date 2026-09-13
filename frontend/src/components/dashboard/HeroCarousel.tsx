@@ -37,7 +37,7 @@ export const HeroCarousel: React.FC = () => {
   return (
     <section
       className="relative w-full overflow-hidden bg-[var(--navy)] outline-none"
-      style={{ height: "clamp(560px, 72vh, 760px)" }}
+      style={{ height: "clamp(720px, 90vh, 950px)" }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -68,7 +68,7 @@ export const HeroCarousel: React.FC = () => {
 
             {/* Slide-specific information (bottom-left) */}
             <div className="absolute inset-x-0 bottom-0">
-              <div className="max-w-[1400px] mx-auto pl-20 sm:pl-24 pr-8 pb-16">
+              <div className="max-w-[1400px] mx-auto pl-14 sm:pl-20 pr-8 pb-16">
                 <div className="max-w-2xl">
                   <Badge label={s.badge} tone={s.badgeTone} />
                   <h1 className="font-headline text-white font-bold leading-[0.9] text-[42px] sm:text-[56px] lg:text-[64px] max-w-[15ch] [text-shadow:0_2px_22px_rgba(0,0,0,0.55)]">

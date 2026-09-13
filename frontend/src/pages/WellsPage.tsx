@@ -157,7 +157,7 @@ export const WellsPage: React.FC = () => {
               Wells &amp; Field Asset Inventory
             </h1>
             <p className="text-[14px] text-[var(--text-muted)] mt-1.5 max-w-2xl">
-              Comprehensive directory of all 38 Equinor Volve wellbores, platform slot assignments, geodetic coordinates, and real-time streaming telemetry.
+              Comprehensive directory of all {wells.length || "—"} Equinor Volve wellbores, platform slot assignments, geodetic coordinates, and real-time streaming telemetry.
             </p>
           </div>
 
@@ -213,8 +213,8 @@ export const WellsPage: React.FC = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <SummaryCard
             label="Wells Monitored"
-            value={String(wells.length > 0 ? wells.length : 38)}
-            sub="Across Volve PL 046 Field"
+            value={String(wells.length)}
+            sub={wells.length > 0 ? "Across Volve PL 046 Field" : "Unable to reach backend"}
             icon={Layers}
             tone="#1d4ed8"
             tint="#eef4ff"

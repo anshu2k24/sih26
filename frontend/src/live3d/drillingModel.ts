@@ -35,6 +35,12 @@ export interface HistoricalRisk {
   severity: RiskSeverity;
   year?: number;
   notes?: string;
+  // ── historical well intelligence (shown in the Address → offset-well panel) ──
+  wellName?: string;    // descriptive name for the offset wellbore
+  field?: string;       // field/basin the offset well belongs to
+  problem?: string;     // what happened — plain-language incident summary
+  actionTaken?: string; // what the previous engineer did in response
+  resolution?: string;  // the eventual outcome
 }
 
 export interface Formation {
@@ -56,14 +62,26 @@ export const MOCK_HISTORICAL_RISKS: HistoricalRisk[] = [
   {
     wellId: "WELL-07", depth: 1000, type: "STUCK_PIPE", label: "Stuck Pipe", severity: "critical",
     year: 2022, notes: "High torque and pipe sticking observed in a similar sandstone formation.",
+    wellName: "Offset Wellbore WELL-07", field: "Krishna-Godavari Basin",
+    problem: "Drill string became stuck while drilling through the formation.",
+    actionTaken: "Reduced WOB and RPM, circulated drilling fluid, and worked the string until the pipe was freed.",
+    resolution: "Pipe was successfully freed and drilling resumed with adjusted parameters.",
   },
   {
     wellId: "WELL-12", depth: 2000, type: "LOST_CIRCULATION", label: "Lost Circulation", severity: "watch",
     year: 2021, notes: "Significant mud losses into a naturally fractured interval; LCM pill required.",
+    wellName: "Offset Wellbore WELL-12", field: "Krishna-Godavari Basin",
+    problem: "Partial loss of drilling fluid was observed while drilling through the formation.",
+    actionTaken: "Reduced pumping pressure and applied lost-circulation material to restore fluid returns.",
+    resolution: "Fluid losses stabilized and normal circulation was restored.",
   },
   {
     wellId: "WELL-03", depth: 2800, type: "HIGH_TORQUE", label: "High Torque", severity: "critical",
     year: 2023, notes: "Surface torque spiked through an abrasive stringer; parameters reduced to protect the BHA.",
+    wellName: "Offset Wellbore WELL-03", field: "Krishna-Godavari Basin",
+    problem: "Surface torque increased significantly while drilling through the formation.",
+    actionTaken: "Reduced WOB and RPM, circulated the hole, and adjusted drilling parameters.",
+    resolution: "Torque returned to an acceptable range and drilling continued safely.",
   },
 ];
 

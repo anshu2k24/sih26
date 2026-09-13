@@ -123,7 +123,7 @@ export const PlatformOverview: React.FC = () => {
 
   return (
     <section className="bg-gradient-to-b from-[#f8f6f0] to-[#f3f0e8] border-y border-[#e9e4d8]">
-      <div className="max-w-[1400px] mx-auto px-6 py-14">
+      <div className="max-w-[1600px] mx-auto px-6 py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           {/* LEFT — interactive oil-field visualization */}
           <div className="lg:col-span-7">
@@ -133,7 +133,7 @@ export const PlatformOverview: React.FC = () => {
           {/* RIGHT — What We Do heading + compact carousel */}
           <div className="lg:col-span-5 flex flex-col justify-center">
             <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--orange)] mb-3">{aboutContent.eyebrow}</div>
-            <h2 className="font-serif-pro text-[27px] sm:text-[31px] font-semibold text-[var(--text)] tracking-tight leading-[1.15]">
+            <h2 className="text-[26px] sm:text-[30px] font-bold text-[var(--navy)] tracking-tight leading-[1.2]">
               {aboutContent.title}
             </h2>
             <p className="mt-3 text-[14px] text-[var(--text-muted)] leading-relaxed max-w-md">
@@ -142,7 +142,7 @@ export const PlatformOverview: React.FC = () => {
 
             <div className="relative mt-8 outline-none" tabIndex={0} onKeyDown={onKey} role="group" aria-label="What we do">
               <button onClick={() => step(-1)} aria-label="Previous"
-                className="absolute -left-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 grid place-items-center rounded-full bg-[var(--navy)] text-white shadow-md hover:bg-[var(--amber)] hover:text-[var(--navy)] transition-colors">
+                className="absolute -left-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 grid place-items-center rounded-full bg-[var(--navy)] text-white border-2 border-[var(--orange)]/40 shadow-md hover:bg-[var(--orange)] hover:border-[var(--orange)] transition-colors cursor-pointer">
                 <ChevronLeft style={{ width: 18, height: 18 }} />
               </button>
 
@@ -164,7 +164,7 @@ export const PlatformOverview: React.FC = () => {
               </div>
 
               <button onClick={() => step(1)} aria-label="Next"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 grid place-items-center rounded-full bg-[var(--navy)] text-white shadow-md hover:bg-[var(--amber)] hover:text-[var(--navy)] transition-colors">
+                className="absolute -right-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 grid place-items-center rounded-full bg-[var(--navy)] text-white border-2 border-[var(--orange)]/40 shadow-md hover:bg-[var(--orange)] hover:border-[var(--orange)] transition-colors cursor-pointer">
                 <ChevronRight style={{ width: 18, height: 18 }} />
               </button>
             </div>

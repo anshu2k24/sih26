@@ -36,11 +36,11 @@ export const RiskAlertPopover: React.FC<{
         </div>
         <div className="mt-3 flex items-center gap-2">
           <button onClick={onAddress}
-            className="flex-1 px-3 py-1.5 rounded-md text-[12.5px] font-bold text-white bg-red-500 hover:bg-red-600 transition-colors">
+            className="flex-1 px-3 py-1.5 rounded-md text-[12.5px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors cursor-pointer">
             Address
           </button>
           <button onClick={onIgnore}
-            className="flex-1 px-3 py-1.5 rounded-md text-[12.5px] font-semibold text-[var(--text-muted)] bg-[var(--bg)] hover:bg-slate-200 border border-[var(--border)] transition-colors">
+            className="flex-1 px-3 py-1.5 rounded-md text-[12.5px] font-semibold text-[var(--text-muted)] bg-[var(--bg)] hover:bg-slate-200 border border-[var(--border)] transition-colors cursor-pointer">
             Ignore
           </button>
         </div>

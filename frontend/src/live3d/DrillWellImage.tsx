@@ -29,11 +29,15 @@ const X_WELL = 0.492; // wellbore horizontal position
 const yFrac = (d: number) => Y_TOP + (d / TARGET_DEPTH) * (Y_BOT - Y_TOP);
 
 // The rig's mast/antenna reaches almost to the very top of the source image
-// (measured ≈2% down) — this (not Y_TOP, which only calibrates the DEPTH axis)
-// is the true boundary that must never be cropped so the full rig stays visible.
-const SCENE_TOP = 0.0;
-const PAD_TOP = 0.015;
-const PAD_BOTTOM = 0.02;
+// (measured ≈1.9% down) — this (not Y_TOP, which only calibrates the DEPTH
+// axis) is the true boundary that must never be cropped so the full rig stays
+// visible. Margins are kept minimal so the well fills as much width as the
+// panel's aspect ratio allows without cutting into the rig or target depth.
+const SCENE_TOP = 0.018;
+const PAD_TOP = 0.006;
+// Bottom pad gives the current-depth pill room to render without clipping
+// when drilling nears target depth (it's vertically centered on its anchor).
+const PAD_BOTTOM = 0.03;
 
 // Drill string thickness, as a fraction of the rendered image size (unchanged
 // proportion from the previous version).
@@ -231,7 +235,7 @@ export const DrillWellImage: React.FC<{
   const bitHeightPx = bitWidthPx * BIT_SVG_ASPECT;
 
   return (
-    <div ref={stageRef} className="relative w-full h-full overflow-hidden bg-[#dfe8f1]">
+    <div ref={stageRef} className="relative w-full h-full overflow-hidden" style={{ background: "linear-gradient(180deg, #7bb5ec 0%, #bcd8ef 55%, #dfe8f1 100%)" }}>
       {ready && (
         <>
           <img
@@ -275,19 +279,22 @@ export const DrillWellImage: React.FC<{
             </div>
           </div>
 
-          {/* fixed depth scale, pinned to the left edge of the panel */}
-          <div className="absolute z-20 pointer-events-none" style={{ left: 16, top: ptY(Y_TOP) - 34 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "#e2e8f0", textShadow: "0 1px 2px rgba(0,0,0,0.6)" }}>Depth (m)</div>
+          {/* fixed depth scale — a ruler overlaid directly on the sky, beside the block (per reference) */}
+          <div className="absolute z-20 pointer-events-none" style={{ left: 18, top: ptY(Y_TOP) - 46 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.55)" }}>Depth (m)</div>
           </div>
+          {/* vertical ruler spine spanning the first to last tick */}
+          <div className="absolute z-20 pointer-events-none" style={{ left: 16, top: ptY(yFrac(0)), height: Math.max(0, ptY(yFrac(TARGET_DEPTH)) - ptY(yFrac(0))), width: 1.5, background: "rgba(255,255,255,0.75)", boxShadow: "0 0 3px rgba(0,0,0,0.4)" }} />
           {ticks.map((d) => (
-            <div key={d} className="absolute z-20 pointer-events-none flex items-center gap-1.5" style={{ left: 16, top: ptY(yFrac(d)), transform: "translateY(-50%)" }}>
-              <span style={{ fontSize: 10.5, fontWeight: 600, color: "#f1f5f9", fontVariantNumeric: "tabular-nums", textShadow: "0 1px 2px rgba(0,0,0,0.7)" }}>{d.toLocaleString()}</span>
-              <span style={{ width: 10, height: 1.5, background: "rgba(255,255,255,0.6)", display: "inline-block" }} />
+            <div key={d} className="absolute z-20 pointer-events-none flex items-center gap-2"
+              style={{ left: 16, top: ptY(yFrac(d)), transform: "translateY(-50%)" }}>
+              <span style={{ width: 9, height: 1.5, background: "#fff", display: "inline-block", boxShadow: "0 0 3px rgba(0,0,0,0.4)" }} />
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums", textShadow: "0 1px 3px rgba(0,0,0,0.55)" }}>{d.toLocaleString()}</span>
             </div>
           ))}
 
           {/* target depth */}
-          <div className="absolute z-20 pointer-events-none" style={{ left: xPx, top: ptY(Y_BOT), transform: "translate(-50%, 4px)" }}>
+          <div className="absolute z-20 pointer-events-none" style={{ left: xPx, top: ptY(Y_BOT), transform: "translate(-50%, -100%)", marginTop: -6 }}>
             <div style={{ whiteSpace: "nowrap", background: "#0f2a4a", color: "#fff", padding: "4px 11px", borderRadius: 9, textAlign: "center", boxShadow: "0 4px 14px rgba(0,0,0,0.3)" }}>
               <div style={{ fontSize: 8.5, letterSpacing: 0.8, textTransform: "uppercase", opacity: 0.7 }}>Target Depth</div>
               <div style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.1 }}>{TARGET_DEPTH.toLocaleString()} m</div>

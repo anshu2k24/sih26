@@ -12,43 +12,42 @@ interface MetricDef {
 }
 
 const IC = "w-4 h-4";
+// Order matches the reference: ROP/WOB, RPM/Torque, Hookload/SPP, Flow Rate/Mud Density.
 const METRICS: MetricDef[] = [
   { key: "rop",        label: "ROP",         sub: "Rate of Penetration", unit: "m/h",   decimals: 1, icon: <TrendingUp className={IC} />,     tint: "#1d4ed8", spark: "#1d4ed8" },
-  { key: "wob",        label: "WOB",         sub: "Weight on Bit",       unit: "kkgf",  decimals: 1, icon: <Weight className={IC} />,         tint: "#0e9f6e", spark: "#0e9f6e" },
+  { key: "wob",        label: "WOB",         sub: "Weight on Bit",       unit: "kgf",   decimals: 1, icon: <Weight className={IC} />,         tint: "#0e9f6e", spark: "#0e9f6e" },
   { key: "rpm",        label: "RPM",         sub: "Rotary Speed",        unit: "rpm",   decimals: 0, icon: <RefreshCw className={IC} />,      tint: "#d97706", spark: "#d97706" },
   { key: "torque",     label: "Torque",      sub: "Surface Torque",      unit: "kN·m",  decimals: 1, icon: <Cog className={IC} />,            tint: "#7c3aed", spark: "#7c3aed" },
   { key: "hookload",   label: "Hookload",    sub: "Total Hookload",      unit: "t",     decimals: 1, icon: <ArrowDownToLine className={IC} />, tint: "#0d9488", spark: "#0d9488" },
   { key: "spp",        label: "SPP",         sub: "Standpipe Pressure",  unit: "bar",   decimals: 0, icon: <Gauge className={IC} />,          tint: "#dc2626", spark: "#dc2626" },
-  { key: "flowRate",   label: "Flow Rate",   sub: "Mud Flow In",         unit: "l/min", decimals: 0, icon: <Droplet className={IC} />,        tint: "#2563eb", spark: "#2563eb" },
-  { key: "mudDensity", label: "Mud Density", sub: "Drilling Mud",        unit: "g/cm³", decimals: 2, icon: <FlaskConical className={IC} />,   tint: "#9333ea", spark: "#9333ea" },
+  { key: "flowRate",   label: "Flow Rate",   sub: "Mud Flow Rate",       unit: "l/min", decimals: 0, icon: <Droplet className={IC} />,        tint: "#2563eb", spark: "#2563eb" },
+  { key: "mudDensity", label: "Mud Density", sub: "Mud Density",         unit: "g/cm³", decimals: 2, icon: <FlaskConical className={IC} />,   tint: "#16a34a", spark: "#16a34a" },
 ];
 
-const MetricRow: React.FC<{ def: MetricDef; value: number; delta: number; series: number[] }> = ({ def, value, delta, series }) => {
+const MetricCard: React.FC<{ def: MetricDef; value: number; delta: number; series: number[] }> = ({ def, value, delta, series }) => {
   const up = delta >= 0;
   return (
-    <div className="flex items-center gap-3 py-3.5 border-b border-[var(--border)] last:border-b-0">
-      {/* icon */}
-      <span className="w-9 h-9 grid place-items-center rounded-lg shrink-0"
-        style={{ background: def.tint + "18", color: def.tint }}>
-        {def.icon}
-      </span>
-      {/* name + sub */}
-      <div className="min-w-0 w-[104px]">
-        <div className="text-[13.5px] font-bold text-[var(--navy)] leading-tight">{def.label}</div>
-        <div className="text-[11px] text-[var(--text-faint)] leading-tight truncate">{def.sub}</div>
+    <div className="rounded-xl border border-[var(--border)] bg-white p-5 flex flex-col justify-between">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-lg grid place-items-center shrink-0" style={{ background: def.tint + "16", color: def.tint }}>
+            {def.icon}
+          </span>
+          <div className="min-w-0">
+            <div className="text-[15px] font-bold text-[var(--navy)] leading-tight">{def.label}</div>
+            <div className="text-[11px] text-[var(--text-faint)] leading-tight truncate">{def.sub}</div>
+          </div>
+        </div>
+        <span className={"text-[12px] font-bold tabular-nums shrink-0 " + (up ? "text-emerald-600" : "text-red-500")}>
+          {up ? "▲" : "▼"} {Math.abs(delta).toFixed(1)}%
+        </span>
       </div>
-      {/* value */}
-      <div className="text-right w-[74px] shrink-0">
-        <div className="text-[22px] font-bold text-[var(--navy)] tabular-nums leading-none">{value.toFixed(def.decimals)}</div>
-        <div className="text-[10.5px] text-[var(--text-faint)] mt-0.5">{def.unit}</div>
-      </div>
-      {/* sparkline */}
-      <div className="flex-1 hidden sm:block">
-        <Sparkline data={series} color={def.spark} width={90} height={30} />
-      </div>
-      {/* delta */}
-      <div className={"text-[12px] font-bold tabular-nums shrink-0 w-[54px] text-right " + (up ? "text-emerald-600" : "text-red-500")}>
-        {up ? "▲" : "▼"} {Math.abs(delta).toFixed(1)}%
+      <div className="mt-4 flex items-end justify-between gap-3">
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-[30px] font-bold text-[var(--navy)] tabular-nums leading-none">{value.toFixed(def.decimals)}</span>
+          <span className="text-[12px] text-[var(--text-faint)]">{def.unit}</span>
+        </div>
+        <Sparkline data={series} color={def.spark} width={82} height={28} />
       </div>
     </div>
   );
@@ -73,16 +72,16 @@ export const LiveParametersPanel: React.FC<{
   const series = (k: MetricKey) => history.slice(-24).map((h) => h[k]);
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-xl px-5 py-4 shadow-[0_1px_2px_rgba(16,32,58,0.04)] h-full">
-      <div className="flex items-center justify-between pb-2">
-        <h2 className="font-headline text-[20px] font-bold text-[var(--navy)]">Live Drilling Parameters</h2>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
+    <div className="bg-white border border-[var(--border)] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,32,58,0.04)] h-full flex flex-col">
+      <div className="flex items-center justify-between pb-4 shrink-0">
+        <h2 className="font-headline text-[19px] font-bold text-[var(--navy)]">Live Drilling Parameters</h2>
+        <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-600">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 oris-pulse" /> Live
         </span>
       </div>
-      <div>
+      <div className="grid grid-cols-2 gap-4 flex-1">
         {METRICS.map((m) => (
-          <MetricRow key={m.key} def={m} value={telemetry[m.key]} delta={delta(m.key)} series={series(m.key)} />
+          <MetricCard key={m.key} def={m} value={telemetry[m.key]} delta={delta(m.key)} series={series(m.key)} />
         ))}
       </div>
     </div>
