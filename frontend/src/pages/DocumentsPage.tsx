@@ -522,32 +522,18 @@ export const DocumentsPage: React.FC = () => {
   };
 
   return (
-    <>
-      <div 
-        className="fixed inset-0 z-0 pointer-events-none"
-        style={{
-          backgroundImage: "url('/bg-map.jpg')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          opacity: 0.15,
-        }}
-      />
-      {/* Ambient Lights */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[20%] right-[10%] w-[600px] h-[600px] bg-[#FF8A00] rounded-full mix-blend-screen filter blur-[150px] opacity-10" />
-        <div className="absolute bottom-[-10%] left-[20%] w-[500px] h-[500px] bg-[#FF8A00] rounded-full mix-blend-screen filter blur-[120px] opacity-[0.05]" />
-      </div>
-      <div className="space-y-6 font-mono pb-16 relative z-10">
+    <div className="min-h-screen bg-[var(--bg)] pb-12">
+      <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-6">
         {/* Top Header Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider text-[#FF9D1A] border" style={{ background: "rgba(255,140,0,0.10)", borderColor: "rgba(255,140,0,0.3)" }}>
-                eRTMAC DOCUMENT & KNOWLEDGE HUB
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider text-[var(--blue)] bg-blue-50 border border-blue-200">
+                eRTMAC DOCUMENT &amp; KNOWLEDGE HUB
               </span>
-              <span className="text-xs text-slate-500">• Unified OCR, Ingestion & RAG</span>
+              <span className="text-xs text-[var(--text-muted)]">• Unified OCR, Ingestion &amp; RAG</span>
             </div>
-            <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
+            <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight flex items-center gap-2.5">
               DOCUMENTS REPOSITORY
             </h1>
           </div>
@@ -555,11 +541,10 @@ export const DocumentsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={loadAllData}
-              className="p-2.5 rounded-xl transition-all shadow-sm group hover:-translate-y-[1px]"
-              style={{ background: "rgba(10, 10, 10, 0.5)", border: "1px solid rgba(255, 145, 0, 0.2)" }}
+              className="p-2.5 rounded-lg bg-white border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--blue)] hover:bg-[var(--surface-2)] transition-colors shadow-sm cursor-pointer"
               title="Refresh documents list"
             >
-              <RefreshCw className={`w-4 h-4 text-slate-400 group-hover:text-[#FF9D1A] ${loading ? "animate-spin text-[#FF9D1A]" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[var(--blue)]" : ""}`} />
             </button>
 
             <button
@@ -567,22 +552,9 @@ export const DocumentsPage: React.FC = () => {
                 setUploadMsg(null);
                 setShowUploadModal(true);
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-[#FF9D1A] transition-all transform active:scale-95 group hover:-translate-y-[1px] hover:text-[#FFF]"
-              style={{ 
-                background: "rgba(255,140,0,0.10)", 
-                border: "1px solid rgba(255, 145, 0, 0.4)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "rgba(255,140,0,0.20)";
-                e.currentTarget.style.boxShadow = "0 0 22px rgba(255,140,0,0.45)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(255,140,0,0.10)";
-                e.currentTarget.style.boxShadow = "none";
-              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-xs text-white bg-[var(--blue)] hover:bg-[#165bc6] transition-colors shadow-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4 group-hover:text-[#FFF]" />
-              <span>NEW DOCUMENT</span>
+              <Plus className="w-4 h-4" /> UPLOAD DOCUMENT / OCR NOTE
             </button>
           </div>
         </div>
@@ -1668,8 +1640,8 @@ export const DocumentsPage: React.FC = () => {
         </div>
       )}
     </div>
-    </>
-  );
+  </div>
+);
 };
 
 export default DocumentsPage;
