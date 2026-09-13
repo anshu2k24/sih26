@@ -10,8 +10,13 @@ import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { LiveTelemetryPage } from "./pages/LiveTelemetryPage";
 import { MapPage } from "./pages/MapPage";
 import { WellsPage } from "./pages/WellsPage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { WorkerSafetyPage } from "./pages/WorkerSafetyPage";
+import { DocumentsPage } from "./pages/DocumentsPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { RAGSearchPage } from "./pages/RAGSearchPage";
 
-/* Lightweight unauthorized view (kept simple for the prototype) */
+/* Lightweight unauthorized view */
 function UnauthorizedView() {
   return (
     <div className="min-h-screen grid place-items-center bg-[var(--bg)] p-6">
@@ -46,12 +51,13 @@ export function App() {
               <Route path="/map" element={<MapPage />} />
               <Route path="/wells" element={<WellsPage />} />
               <Route path="/wells/:wellId" element={<WellsPage />} />
+              <Route path="/worker-safety" element={<WorkerSafetyPage />} />
               <Route path="/incidents" element={<PlaceholderPage title="Incidents & Risk" description="ML anomaly classification, hazard visualisation, risk predictions and incident history." />} />
-              <Route path="/documents" element={<PlaceholderPage title="Documents & Knowledge Hub" description="Technical documents, well records, searchable knowledge base and handwritten-note OCR review." />} />
-              <Route path="/alerts" element={<PlaceholderPage title="Alerts" description="Real-time alerts, severity classification, notifications and alert history." />} />
-              <Route path="/reports" element={<PlaceholderPage title="Reports & Shift Handover" description="Shift handover reports and operational record exports." />} />
+              <Route path="/documents" element={<DocumentsPage />} />
+              <Route path="/alerts" element={<AlertsPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/rag" element={<PlaceholderPage title="RAG / AI Search" description="Ask questions across well knowledge with retrieval-augmented AI." />} />
+              <Route path="/rag" element={<RAGSearchPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -63,11 +63,14 @@ def main():
         subprocess.run(cmd, cwd=FRONTEND_DIR)
         return
 
+    c_flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+
     print(f"\n[1/3] Starting Sensor Stream Simulator on ws://localhost:8765 (Standby mode, wait for user START)...")
     p_stream = subprocess.Popen(
         cmd_stream,
         cwd=REPO_ROOT,
-        env=env
+        env=env,
+        creationflags=c_flags
     )
 
     print("[2/3] Starting FastAPI Orchestration Backend on http://localhost:8000 (Hot Reloading src/)...")
@@ -80,21 +83,35 @@ def main():
             "--reload-dir", str(SRC_DIR),
         ],
         cwd=REPO_ROOT,
-        env=env
+        env=env,
+        creationflags=c_flags
     )
 
     print("[3/3] Starting React + Vite Frontend Console on http://localhost:5173 (Hot Module Replacement)...")
     npm_cmd = "npm.cmd" if os.name == "nt" else "npm"
     p_frontend = subprocess.Popen(
         [npm_cmd, "run", "dev"],
-        cwd=FRONTEND_DIR
+        cwd=FRONTEND_DIR,
+        creationflags=c_flags
     )
+
+    safety_dir = REPO_ROOT.parent / "worker-safety-alert"
+    p_safety = None
+    if safety_dir.exists() and (safety_dir / "package.json").exists():
+        print("[4/4] Starting Worker Safety Alert App on http://localhost:5174 (Vite dev)...")
+        p_safety = subprocess.Popen(
+            [npm_cmd, "run", "dev"],
+            cwd=safety_dir,
+            creationflags=c_flags
+        )
 
     print("\n=== PS121 Application Stack Running with Nodemon-style Hot Reloading! ===")
     print("  - React Operational Console: http://localhost:5173")
+    if p_safety:
+        print("  - Worker Safety Alert App  : http://localhost:5174")
     print("  - FastAPI OpenAPI Docs     : http://localhost:8000/docs")
     print("  - Sensor WebSocket Stream  : ws://localhost:8765")
-    print("  - Application WebSocket GW : ws://localhost:8000/api/ws/wells/15/9-F-14")
+    print("  - Application WebSocket GW : ws://localhost:8000/api/ws/wells/15/9-F-15")
     print("  - Backend Auto-Reload      : Active on src/ (Nodemon style)")
     print("  - Frontend HMR             : Active via Vite\n")
     print("Press Ctrl+C to terminate all services.\n")
@@ -114,7 +131,8 @@ def main():
                         "--reload-dir", str(SRC_DIR),
                     ],
                     cwd=REPO_ROOT,
-                    env=env
+                    env=env,
+                    creationflags=c_flags
                 )
 
             # Auto-restart sensor stream if unexpectedly exited
@@ -123,7 +141,8 @@ def main():
                 p_stream = subprocess.Popen(
                     cmd_stream,
                     cwd=REPO_ROOT,
-                    env=env
+                    env=env,
+                    creationflags=c_flags
                 )
 
             # Check frontend process
@@ -131,12 +150,23 @@ def main():
                 print("\n[Supervisor] Frontend process exited. Auto-restarting Vite dev server...")
                 p_frontend = subprocess.Popen(
                     [npm_cmd, "run", "dev"],
-                    cwd=FRONTEND_DIR
+                    cwd=FRONTEND_DIR,
+                    creationflags=c_flags
+                )
+
+            # Check safety process
+            if p_safety and p_safety.poll() is not None:
+                print("\n[Supervisor] Worker Safety Alert process exited. Auto-restarting...")
+                p_safety = subprocess.Popen(
+                    [npm_cmd, "run", "dev"],
+                    cwd=safety_dir,
+                    creationflags=c_flags
                 )
 
     except KeyboardInterrupt:
         print("\nShutting down PS121 Application Stack gracefully...")
-        for p in [p_frontend, p_backend, p_stream]:
+        processes = [p for p in [p_frontend, p_safety, p_backend, p_stream] if p is not None]
+        for p in processes:
             try:
                 p.terminate()
             except Exception:

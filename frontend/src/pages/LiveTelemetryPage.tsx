@@ -43,7 +43,7 @@ export const LiveTelemetryPage: React.FC = () => {
               </span>
             </div>
             <p className="text-[13.5px] text-[var(--text-muted)] mt-2">
-              <span className="font-semibold text-[var(--navy)]">WELL-04</span> · Krishna-Godavari Basin · ORIS-RIG-04
+              <span className="font-semibold text-[var(--navy)]">{selectedWell}</span> · Volve Field, North Sea · Mærsk Inspirer Rig
             </p>
           </div>
 
@@ -97,7 +97,7 @@ export const LiveTelemetryPage: React.FC = () => {
 
           {/* Live drilling parameters — establishes the row's height; the 3D panel stretches to match */}
           <div className="xl:col-span-5">
-            <LiveParametersPanel telemetry={telemetry} history={history} />
+            <LiveParametersPanel telemetry={telemetry} history={history} playing={playing} />
           </div>
         </div>
 

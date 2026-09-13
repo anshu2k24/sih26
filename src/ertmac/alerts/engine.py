@@ -150,16 +150,20 @@ class AlertEngine:
     def create_alert(
         self,
         well_id: str,
-        title: str,
-        description: str,
-        severity: AlertSeverity,
-        source: AlertSource,
-        current_md: float,
-        evidence: str,
+        title: str = "",
+        description: str = "",
+        severity: AlertSeverity = AlertSeverity.INFO,
+        source: AlertSource = AlertSource.SYSTEM,
+        current_md: float = 0.0,
+        evidence: str = "",
         organization_id: str = "00000000-0000-0000-0000-000000000001",
         source_record: Optional[str] = None,
-        dedup_key: Optional[str] = None
+        dedup_key: Optional[str] = None,
+        message: Optional[str] = None,
+        **kwargs
     ) -> Optional[AlertItem]:
+        if not description and message:
+            description = message
         now = time.time()
         key = dedup_key or f"{well_id}:{source.value if isinstance(source, AlertSource) else source}:{title}:{round(current_md / 10.0)}"
 
@@ -182,7 +186,8 @@ class AlertEngine:
             current_md=current_md,
             evidence=evidence,
             source_record=source_record,
-            organization_id=organization_id
+            organization_id=organization_id,
+            alert_id=kwargs.get("alert_id")
         )
 
         self._alerts[alert.alert_id] = alert
@@ -294,6 +299,9 @@ class AlertEngine:
             return None
         # Valid: ACTIVE → ACKNOWLEDGED
         if alert.status != AlertStatus.ACTIVE:
+            # Idempotency: Return existing alert if already acknowledged or in progress
+            if alert.status in (AlertStatus.ACKNOWLEDGED, AlertStatus.INVESTIGATING, AlertStatus.RESOLVED):
+                return alert
             return None
 
         alert.status = AlertStatus.ACKNOWLEDGED

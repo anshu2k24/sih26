@@ -5,9 +5,12 @@ import {
   formationsAt,
   RISK_WARNING_DISTANCE,
   MOCK_HISTORICAL_RISKS,
+  TARGET_DEPTH,
   type DrillingTelemetry,
   type HistoricalRisk,
 } from "./drillingModel";
+import { useActiveWell } from "../context/ActiveWellContext";
+import { authFetch, API_BASE_URL } from "../services/api";
 
 export const riskKey = (r: HistoricalRisk) => `${r.wellId}-${r.depth}`;
 
@@ -38,84 +41,215 @@ export interface DrillingSim {
   toggle: () => void;
   setSpeed: (s: number) => void;
   reset: () => void;
+  triggerTestAlert: () => Promise<void>;
   addressRisk: (key: string) => void;
   ignoreRisk: (key: string) => void;
 }
 
 /**
- * Self-contained drilling simulation. Backend swap: feed `telemetry.currentDepth`
- * from the real stream and stop the rAF loop — the rest of the API is unchanged.
+ * Real WebSocket-linked drilling simulation bridged to ActiveWellContext and backend API.
+ * Emits real-time Volve USROP sensor readings in exact sync with backend WebSocket & mobile app.
  */
 export function useDrillingSimulation(): DrillingSim {
-  const [telemetry, setTelemetry] = useState<DrillingTelemetry>(seedTelemetry);
-  const [playing, setPlaying] = useState(true);
-  const [speed, setSpeedState] = useState(1);
-  const [chart, setChart] = useState<ChartPoint[]>([]);
-  const [history, setHistory] = useState<TelemetrySample[]>([]);
+  const {
+    selectedWell,
+    isStreaming,
+    startStream,
+    pauseStream,
+    currentMd,
+    latestSensor,
+    history: sensorHistory,
+  } = useActiveWell();
+
+  const [speed, setSpeedState] = useState<number>(50);
   const [addressedIds, setAddressedIds] = useState<Set<string>>(new Set());
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
+  const [customAlertRisk, setCustomAlertRisk] = useState<ApproachingRisk | null>(null);
 
-  const telemetryRef = useRef<DrillingTelemetry>(telemetry);
-  const depthRef = useRef<number>(0);
-  const playingRef = useRef(playing);
-  const speedRef = useRef(speed);
-  const lastState = useRef(0);
-  const lastChart = useRef(0);
+  const depthRef = useRef<number>(currentMd || 0);
+  const speedRef = useRef<number>(speed);
 
-  useEffect(() => { playingRef.current = playing; }, [playing]);
-  useEffect(() => { speedRef.current = speed; }, [speed]);
-
-  // Single animation loop drives depth + telemetry; React state is throttled.
   useEffect(() => {
-    let raf = 0;
-    let prev = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - prev) / 1000); // clamp large gaps (tab switch)
-      prev = now;
-      if (playingRef.current) {
-        const next = simulateStep(telemetryRef.current, dt, speedRef.current);
-        telemetryRef.current = next;
-        depthRef.current = next.currentDepth;
-        if (now - lastState.current > 100) {          // ~10 Hz UI refresh
-          lastState.current = now;
-          setTelemetry(next);
-        }
-        if (now - lastChart.current > 1000) {          // 1 Hz chart sample
-          lastChart.current = now;
-          setChart((c) => [...c.slice(-40), { t: now, rop: next.rop, md: next.currentDepth }]);
-          setHistory((h) => [...h.slice(-80), { ...next, ts: new Date().toISOString() }]);
-        }
-      }
-      raf = requestAnimationFrame(tick);
+    depthRef.current = currentMd || 0;
+  }, [currentMd]);
+
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
+
+  // Construct current DrillingTelemetry from real latestSensor or initial seed
+  const telemetry: DrillingTelemetry = useMemo(() => {
+    if (latestSensor) {
+      return {
+        currentDepth: currentMd || latestSensor.md || 0,
+        targetDepth: TARGET_DEPTH,
+        rop: latestSensor.rop ?? 25.0,
+        rpm: latestSensor.rpm ?? 120.0,
+        wob: latestSensor.wob ?? 15.0,
+        torque: latestSensor.torque ?? 18.0,
+        mudDensity: latestSensor.mud_density ?? 1.25,
+        hookload: latestSensor.hookload ?? 140.0,
+        spp: latestSensor.spp ?? 220.0,
+        flowRate: latestSensor.flow_in ?? 2200.0,
+      };
+    }
+    return {
+      ...seedTelemetry(),
+      currentDepth: currentMd || 0,
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+  }, [latestSensor, currentMd]);
+
+  // History for trend charts
+  const history: TelemetrySample[] = useMemo(() => {
+    if (sensorHistory && sensorHistory.length > 0) {
+      return sensorHistory.slice(-80).map((s) => ({
+        currentDepth: s.md,
+        targetDepth: TARGET_DEPTH,
+        rop: s.rop ?? 0,
+        rpm: s.rpm ?? 0,
+        wob: s.wob ?? 0,
+        torque: s.torque ?? 0,
+        mudDensity: s.mud_density ?? 1.2,
+        hookload: s.hookload ?? 140,
+        spp: s.spp ?? 200,
+        flowRate: s.flow_in ?? 2000,
+        ts: s.timestamp || new Date().toISOString(),
+      }));
+    }
+    return [];
+  }, [sensorHistory]);
+
+  // Chart points (ROP vs MD)
+  const chart: ChartPoint[] = useMemo(() => {
+    if (sensorHistory && sensorHistory.length > 0) {
+      return sensorHistory.slice(-40).map((s) => ({
+        t: s.timestamp ? new Date(s.timestamp).getTime() : Date.now(),
+        rop: s.rop ?? 0,
+        md: s.md,
+      }));
+    }
+    return [];
+  }, [sensorHistory]);
+
+  // Play / pause controlling real backend stream
+  const play = useCallback(async () => {
+    await startStream(selectedWell, speed);
+  }, [startStream, selectedWell, speed]);
+
+  const pause = useCallback(async () => {
+    await pauseStream();
+  }, [pauseStream]);
+
+  const toggle = useCallback(async () => {
+    if (isStreaming) {
+      await pauseStream();
+    } else {
+      await startStream(selectedWell, speed);
+    }
+  }, [isStreaming, pauseStream, startStream, selectedWell, speed]);
+
+  // Set speed on backend
+  const setSpeed = useCallback(async (s: number) => {
+    setSpeedState(s);
+    await startStream(selectedWell, s);
+  }, [startStream, selectedWell]);
+
+  const reset = useCallback(async () => {
+    await startStream(selectedWell, speed);
+  }, [startStream, selectedWell, speed]);
+
+  const triggerTestAlert = useCallback(async () => {
+    try {
+      await authFetch(`${API_BASE_URL}/api/alerts/test?well_id=${encodeURIComponent(selectedWell)}&severity=CRITICAL&title=${encodeURIComponent('⚠ CRITICAL WELL CONTROL ALERT')}&message=${encodeURIComponent(`Bit at ${(currentMd || 3240).toFixed(1)}m detected abnormal pressure transient. Rig safety alert triggered.`)}`, {
+        method: "POST"
+      });
+    } catch (e) {
+      console.warn("Failed to trigger test alert:", e);
+    }
+  }, [selectedWell, currentMd]);
+
+  // Listen to custom DOM event "ertmac:alert_created"
+  useEffect(() => {
+    const handleAlert = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail) return;
+      const risk: HistoricalRisk = {
+        wellId: detail.well_id || selectedWell,
+        depth: detail.current_md || currentMd,
+        type: "KICK",
+        label: detail.title || "Drilling Anomaly",
+        severity: detail.severity === "CRITICAL" ? "critical" : "watch",
+        notes: detail.message || detail.description || "Alert triggered from anomaly detector",
+        problem: detail.message || detail.description,
+        actionTaken: "Check pit gain and reciprocate string. Follow muster guidelines.",
+        resolution: "Immediate investigation dispatched to rig safety console.",
+      };
+      setCustomAlertRisk({
+        risk,
+        distance: 0,
+        proximity: 1.0,
+      });
+    };
+    window.addEventListener("ertmac:alert_created", handleAlert);
+    return () => window.removeEventListener("ertmac:alert_created", handleAlert);
+  }, [selectedWell, currentMd]);
+
+  // Listen to "ertmac:alert_acknowledged" (e.g. from Mobile Worker dismissal)
+  useEffect(() => {
+    const handleAck = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      setCustomAlertRisk(null);
+      if (detail?.alert_id) {
+        setAddressedIds((prev) => new Set(prev).add(detail.alert_id));
+      }
+    };
+    window.addEventListener("ertmac:alert_acknowledged", handleAck);
+    return () => window.removeEventListener("ertmac:alert_acknowledged", handleAck);
   }, []);
 
-  const play = useCallback(() => setPlaying(true), []);
-  const pause = useCallback(() => setPlaying(false), []);
-  const toggle = useCallback(() => setPlaying((p) => !p), []);
-  const setSpeed = useCallback((s: number) => setSpeedState(s), []);
-  const reset = useCallback(() => {
-    const seed = seedTelemetry();
-    telemetryRef.current = seed;
-    depthRef.current = 0;
-    setTelemetry(seed);
-    setChart([]);
-    setHistory([]);
-    setAddressedIds(new Set());
-    setIgnoredIds(new Set());
+  const addressRisk = useCallback(async (key: string) => {
+    setAddressedIds((prev) => new Set(prev).add(key));
+    setCustomAlertRisk(null);
+    try {
+      await authFetch(`${API_BASE_URL}/api/safety/alerts/ack`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alertId: key,
+          workerId: "WebConsole",
+          timestamp: new Date().toISOString(),
+          acknowledged: true,
+        }),
+      });
+    } catch {
+      // Non-blocking
+    }
   }, []);
 
-  const addressRisk = useCallback((key: string) =>
-    setAddressedIds((prev) => new Set(prev).add(key)), []);
-  const ignoreRisk = useCallback((key: string) =>
-    setIgnoredIds((prev) => new Set(prev).add(key)), []);
+  const ignoreRisk = useCallback(async (key: string) => {
+    setIgnoredIds((prev) => new Set(prev).add(key));
+    setCustomAlertRisk(null);
+    try {
+      await authFetch(`${API_BASE_URL}/api/safety/alerts/ack`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alertId: key,
+          workerId: "WebConsole",
+          timestamp: new Date().toISOString(),
+          acknowledged: true,
+        }),
+      });
+    } catch {
+      // Non-blocking
+    }
+  }, []);
 
-  const progress = Math.min(1, telemetry.currentDepth / telemetry.targetDepth);
+  const progress = Math.min(1, telemetry.currentDepth / TARGET_DEPTH);
 
-  // Nearest approaching risk that hasn't been addressed or ignored.
+  // Active risk: either customAlertRisk or approaching historical risk
   const activeRisk = useMemo<ApproachingRisk | null>(() => {
+    if (customAlertRisk) return customAlertRisk;
     const d = telemetry.currentDepth;
     let best: ApproachingRisk | null = null;
     for (const risk of MOCK_HISTORICAL_RISKS) {
@@ -127,12 +261,12 @@ export function useDrillingSimulation(): DrillingSim {
       if (!best || distance < best.distance) best = { risk, distance, proximity };
     }
     return best;
-  }, [telemetry.currentDepth, addressedIds, ignoredIds]);
+  }, [customAlertRisk, telemetry.currentDepth, addressedIds, ignoredIds]);
 
   return {
-    telemetry, depthRef, speedRef, playing, speed, progress,
+    telemetry, depthRef, speedRef, playing: isStreaming, speed, progress,
     risks: MOCK_HISTORICAL_RISKS, chart, history, activeRisk, addressedIds,
-    play, pause, toggle, setSpeed, reset, addressRisk, ignoreRisk,
+    play, pause, toggle, setSpeed, reset, triggerTestAlert, addressRisk, ignoreRisk,
   };
 }
 

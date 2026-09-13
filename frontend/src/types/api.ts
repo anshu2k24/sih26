@@ -37,7 +37,7 @@ export interface WellsResponse {
 }
 
 export interface WSEventMessage {
-  type: "sensor_update" | "ml_update" | "stream_status" | "error" | "alert_created";
+  type: "sensor_update" | "ml_update" | "stream_status" | "error" | "alert_created" | "alert_acknowledged";
   data: any;
 }
 

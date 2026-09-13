@@ -29,6 +29,7 @@ class SensorStreamClient:
 
         self.status = "STREAM DISCONNECTED"
         self.is_streaming = False
+        self.speed = 50.0
         self.well_id = ""
         self.current_md = 0.0
         self.tvd: Optional[float] = None
@@ -234,6 +235,12 @@ class SensorStreamClient:
     def send_command(self, action: str, **kwargs) -> Dict[str, Any]:
         """Dispatches an interactive stream control command (start, pause, resume) to the simulator."""
         well_id = kwargs.get("well_id")
+        speed = kwargs.get("speed")
+        if speed is not None:
+            try:
+                self.speed = float(speed)
+            except (ValueError, TypeError):
+                pass
         if well_id and well_id != "N/A" and well_id != self.well_id:
             self.set_well(well_id)
         msg = json.dumps({"action": action, **kwargs})
@@ -280,6 +287,7 @@ class SensorStreamClient:
             return {
                 "status": self.status,
                 "is_streaming": self.is_streaming,
+                "speed": self.speed,
                 "data_source_label": SCIENTIFIC_LABEL,
                 "well_id": self.well_id,
                 "current_md": self.current_md,

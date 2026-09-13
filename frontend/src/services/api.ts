@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 
-async function authFetch(url: string, init?: RequestInit): Promise<Response> {
+export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers || {});
   try {
     const { data } = await supabase.auth.getSession();

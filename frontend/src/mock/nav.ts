@@ -1,7 +1,5 @@
 /**
  * Global navigation structure for the horizontal top nav.
- * Some sections are grouped under dropdowns to keep the bar scannable.
- * Only /dashboard is built in this phase; the rest route to a placeholder.
  */
 export interface NavChild {
   label: string;
@@ -29,8 +27,9 @@ export const navItems: NavItem[] = [
     ],
   },
   {
-    label: "Records",
+    label: "Records & Safety",
     children: [
+      { label: "Worker Safety Console", to: "/worker-safety", description: "Mobile BLE gateway alert panel & audio siren" },
       { label: "Documents & Knowledge", to: "/documents", description: "Reports, records & note OCR" },
       { label: "Alerts", to: "/alerts", description: "Alert history & severity" },
       { label: "Reports & Handover", to: "/reports", description: "Shift handover & exports" },

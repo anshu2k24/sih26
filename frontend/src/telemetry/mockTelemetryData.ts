@@ -21,22 +21,22 @@ export function severityOf(value: number, def: MetricDef): Severity {
   return "CRITICAL";
 }
 
-/** Seven mock wells. WELL-04 is the critical demonstration well. */
+/** Real Volve field wells. 15/9-F-15 is the primary drilling well. */
 export const mockWells: Record<string, WellInfo> = {
-  "WELL-01": { id: "WELL-01", field: "Mumbai High",     rig: "ORIS-RIG-01", drillStatus: "DRILLING",    wellStatus: "NORMAL",
-    measuredDepth: 2180, baseline: { rop: 22.4, wob: 13.5, rpm: 118, torque: 14.2, hookload: 132, spp: 162, flowRate: 2280, mudDensity: 1.30 } },
-  "WELL-02": { id: "WELL-02", field: "Krishna-Godavari", rig: "ORIS-RIG-02", drillStatus: "CIRCULATING", wellStatus: "NORMAL",
-    measuredDepth: 2760, baseline: { rop: 18.6, wob: 12.1, rpm: 110, torque: 12.8, hookload: 128, spp: 158, flowRate: 2210, mudDensity: 1.28 } },
-  "WELL-03": { id: "WELL-03", field: "Cauvery Basin",    rig: "ORIS-RIG-03", drillStatus: "TRIPPING",    wellStatus: "WATCH",
-    measuredDepth: 1980, baseline: { rop: 24.9, wob: 15.0, rpm: 124, torque: 16.4, hookload: 140, spp: 176, flowRate: 2420, mudDensity: 1.33 } },
-  "WELL-04": { id: "WELL-04", field: "Krishna-Godavari", rig: "ORIS-RIG-04", drillStatus: "DRILLING",    wellStatus: "CRITICAL",
-    measuredDepth: 3420, baseline: { rop: 28.4, wob: 18.2, rpm: 124, torque: 21.6, hookload: 86.4, spp: 184, flowRate: 2840, mudDensity: 1.18 } },
-  "WELL-05": { id: "WELL-05", field: "Assam Shelf",      rig: "ORIS-RIG-05", drillStatus: "DRILLING",    wellStatus: "NORMAL",
-    measuredDepth: 3040, baseline: { rop: 20.1, wob: 14.4, rpm: 116, torque: 15.1, hookload: 145, spp: 165, flowRate: 2350, mudDensity: 1.31 } },
-  "WELL-06": { id: "WELL-06", field: "Rajasthan Basin",  rig: "ORIS-RIG-06", drillStatus: "STANDBY",     wellStatus: "NORMAL",
-    measuredDepth: 1460, baseline: { rop: 16.8, wob: 11.2, rpm: 104, torque: 11.9, hookload: 120, spp: 154, flowRate: 2120, mudDensity: 1.26 } },
-  "WELL-07": { id: "WELL-07", field: "Mumbai High",      rig: "ORIS-RIG-07", drillStatus: "DRILLING",    wellStatus: "NORMAL",
-    measuredDepth: 2510, baseline: { rop: 26.2, wob: 16.1, rpm: 128, torque: 17.3, hookload: 138, spp: 168, flowRate: 2500, mudDensity: 1.29 } },
+  "15/9-F-15": { id: "15/9-F-15", field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "DRILLING",    wellStatus: "NORMAL",
+    measuredDepth: 3180, baseline: { rop: 22.4, wob: 13.5, rpm: 118, torque: 14.2, hookload: 132, spp: 162, flowRate: 2280, mudDensity: 1.30 } },
+  "15/9-F-12": { id: "15/9-F-12", field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "CIRCULATING", wellStatus: "NORMAL",
+    measuredDepth: 3420, baseline: { rop: 18.6, wob: 12.1, rpm: 110, torque: 12.8, hookload: 128, spp: 158, flowRate: 2210, mudDensity: 1.28 } },
+  "15/9-F-14": { id: "15/9-F-14", field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "TRIPPING",    wellStatus: "WATCH",
+    measuredDepth: 3200, baseline: { rop: 24.9, wob: 15.0, rpm: 124, torque: 16.4, hookload: 140, spp: 176, flowRate: 2420, mudDensity: 1.33 } },
+  "15/9-F-4":  { id: "15/9-F-4",  field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "DRILLING",    wellStatus: "CRITICAL",
+    measuredDepth: 3650, baseline: { rop: 28.4, wob: 18.2, rpm: 124, torque: 21.6, hookload: 86.4, spp: 184, flowRate: 2840, mudDensity: 1.18 } },
+  "15/9-F-1":  { id: "15/9-F-1",  field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "STANDBY",   wellStatus: "NORMAL",
+    measuredDepth: 3500, baseline: { rop: 20.1, wob: 14.4, rpm: 116, torque: 15.1, hookload: 145, spp: 165, flowRate: 2350, mudDensity: 1.31 } },
+  "15/9-F-11": { id: "15/9-F-11", field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "STANDBY",     wellStatus: "NORMAL",
+    measuredDepth: 2900, baseline: { rop: 16.8, wob: 11.2, rpm: 104, torque: 11.9, hookload: 120, spp: 154, flowRate: 2120, mudDensity: 1.26 } },
+  "15/9-F-9":  { id: "15/9-F-9",  field: "Volve Field", rig: "Mærsk Inspirer", drillStatus: "STANDBY",   wellStatus: "NORMAL",
+    measuredDepth: 3300, baseline: { rop: 26.2, wob: 16.1, rpm: 128, torque: 17.3, hookload: 138, spp: 168, flowRate: 2500, mudDensity: 1.29 } },
 };
 
 export const wellIds = Object.keys(mockWells);

@@ -40,6 +40,8 @@ class MLResultSchema(BaseModel):
 class WellStateResponse(BaseModel):
     well_id: str
     stream_status: str
+    is_streaming: bool = False
+    speed: float = 50.0
     data_source: str
     current_md: float
     tvd: Optional[float] = None

@@ -56,16 +56,19 @@ const MetricCard: React.FC<{ def: MetricDef; value: number; delta: number; serie
 export const LiveParametersPanel: React.FC<{
   telemetry: DrillingTelemetry;
   history: TelemetrySample[];
-}> = ({ telemetry, history }) => {
+  playing?: boolean;
+}> = ({ telemetry, history, playing = true }) => {
   // Deltas vs a snapshot refreshed every ~1.5s (keeps them from jittering at 10 Hz).
   const [prev, setPrev] = useState<DrillingTelemetry>(telemetry);
   const snapRef = useRef(telemetry);
   useEffect(() => { snapRef.current = telemetry; });
   useEffect(() => {
+    if (!playing) return;
     const id = setInterval(() => setPrev(snapRef.current), 1500);
     return () => clearInterval(id);
-  }, []);
+  }, [playing]);
   const delta = (k: MetricKey) => {
+    if (!playing) return 0;
     const p = prev[k]; const c = telemetry[k];
     return p ? ((c - p) / p) * 100 : 0;
   };
@@ -75,8 +78,9 @@ export const LiveParametersPanel: React.FC<{
     <div className="bg-white border border-[var(--border)] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,32,58,0.04)] h-full flex flex-col">
       <div className="flex items-center justify-between pb-4 shrink-0">
         <h2 className="font-headline text-[19px] font-bold text-[var(--navy)]">Live Drilling Parameters</h2>
-        <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-600">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 oris-pulse" /> Live
+        <span className={`inline-flex items-center gap-1.5 text-[11.5px] font-semibold ${playing ? "text-emerald-600" : "text-amber-600"}`}>
+          <span className={`w-1.5 h-1.5 rounded-full ${playing ? "bg-emerald-500 oris-pulse" : "bg-amber-500"}`} />
+          {playing ? "Live" : "Paused"}
         </span>
       </div>
       <div className="grid grid-cols-2 gap-4 flex-1">

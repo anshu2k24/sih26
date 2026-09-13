@@ -6,19 +6,19 @@ import type { HistoricalRisk, WellInfo } from "./telemetryTypes";
  */
 export const mockHistoricalRisks: HistoricalRisk[] = [
   {
-    id: "risk-well07-stuck", wellId: "WELL-07", location: "Krishna-Godavari Basin",
-    depth: 1050, problem: "Stuck Pipe", severity: "critical", confidence: 0.87,
-    description: "Drill string became stuck while drilling this formation; required extended jarring and a costly fishing operation.",
+    id: "risk-volve-f12-stuck", wellId: "15/9-F-12", location: "Volve Field, North Sea",
+    depth: 1420, problem: "Stuck Pipe", severity: "critical", confidence: 0.87,
+    description: "Historical stuck pipe incident at 1420m in offset well 15/9-F-12. Differential sticking in Hugin formation.",
   },
   {
-    id: "risk-well12-loss", wellId: "WELL-12", location: "Krishna-Godavari Basin",
-    depth: 1950, problem: "Lost Circulation", severity: "watch", confidence: 0.74,
-    description: "Significant mud losses into a naturally fractured interval; lost-circulation material and a reduced flow rate were required.",
+    id: "risk-volve-f14-loss", wellId: "15/9-F-14", location: "Volve Field, North Sea",
+    depth: 2180, problem: "Lost Circulation", severity: "watch", confidence: 0.74,
+    description: "Severe mud loss documented at 2180m in offset well 15/9-F-14. Fractured Skagerrak formation taking fluid.",
   },
   {
-    id: "risk-well03-torque", wellId: "WELL-03", location: "Krishna-Godavari Basin",
-    depth: 2700, problem: "High Torque", severity: "critical", confidence: 0.81,
-    description: "Surface torque spiked sharply through an abrasive stringer; drilling parameters were reduced to protect the bottom-hole assembly.",
+    id: "risk-volve-f4-kick", wellId: "15/9-F-4", location: "Volve Field, North Sea",
+    depth: 2750, problem: "Gas Influx / Kick", severity: "critical", confidence: 0.81,
+    description: "Gas influx kick recorded at 2750m in offset well 15/9-F-4 during reservoir section entry.",
   },
 ];
 
