@@ -35,11 +35,11 @@ export const ActiveWellProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   useEffect(() => {
     fetchWells().then((data) => {
-      if (data && data.length > 0) {
-        setWells(data);
-        if (!data.some((w) => w.well_id === selectedWell)) {
-          setSelectedWell(data[0].well_id);
-        }
+      // Store EVERY well returned by the backend — no slicing, no filtering.
+      console.log(`[ActiveWellContext] Total wells received: ${data.length}`);
+      setWells(data);
+      if (data.length > 0 && !data.some((w) => w.well_id === selectedWell)) {
+        setSelectedWell(data[0].well_id);
       }
     });
   }, []);

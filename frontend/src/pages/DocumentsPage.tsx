@@ -522,32 +522,18 @@ export const DocumentsPage: React.FC = () => {
   };
 
   return (
-    <>
-      <div 
-        className="fixed inset-0 z-0 pointer-events-none"
-        style={{
-          backgroundImage: "url('/bg-map.jpg')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          opacity: 0.15,
-        }}
-      />
-      {/* Ambient Lights */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[20%] right-[10%] w-[600px] h-[600px] bg-[#FF8A00] rounded-full mix-blend-screen filter blur-[150px] opacity-10" />
-        <div className="absolute bottom-[-10%] left-[20%] w-[500px] h-[500px] bg-[#FF8A00] rounded-full mix-blend-screen filter blur-[120px] opacity-[0.05]" />
-      </div>
-      <div className="space-y-6 font-mono pb-16 relative z-10">
+    <div className="min-h-screen bg-[var(--bg)] pb-12">
+      <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-6">
         {/* Top Header Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider text-[#FF9D1A] border" style={{ background: "rgba(255,140,0,0.10)", borderColor: "rgba(255,140,0,0.3)" }}>
-                eRTMAC DOCUMENT & KNOWLEDGE HUB
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider text-[var(--blue)] bg-blue-50 border border-blue-200">
+                eRTMAC DOCUMENT &amp; KNOWLEDGE HUB
               </span>
-              <span className="text-xs text-slate-500">• Unified OCR, Ingestion & RAG</span>
+              <span className="text-xs text-[var(--text-muted)]">• Unified OCR, Ingestion &amp; RAG</span>
             </div>
-            <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
+            <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight flex items-center gap-2.5">
               DOCUMENTS REPOSITORY
             </h1>
           </div>
@@ -555,11 +541,10 @@ export const DocumentsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={loadAllData}
-              className="p-2.5 rounded-xl transition-all shadow-sm group hover:-translate-y-[1px]"
-              style={{ background: "rgba(10, 10, 10, 0.5)", border: "1px solid rgba(255, 145, 0, 0.2)" }}
+              className="p-2.5 rounded-lg bg-white border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--blue)] hover:bg-[var(--surface-2)] transition-colors shadow-sm cursor-pointer"
               title="Refresh documents list"
             >
-              <RefreshCw className={`w-4 h-4 text-slate-400 group-hover:text-[#FF9D1A] ${loading ? "animate-spin text-[#FF9D1A]" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[var(--blue)]" : ""}`} />
             </button>
 
             <button
@@ -567,22 +552,9 @@ export const DocumentsPage: React.FC = () => {
                 setUploadMsg(null);
                 setShowUploadModal(true);
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-[#FF9D1A] transition-all transform active:scale-95 group hover:-translate-y-[1px] hover:text-[#FFF]"
-              style={{ 
-                background: "rgba(255,140,0,0.10)", 
-                border: "1px solid rgba(255, 145, 0, 0.4)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "rgba(255,140,0,0.20)";
-                e.currentTarget.style.boxShadow = "0 0 22px rgba(255,140,0,0.45)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(255,140,0,0.10)";
-                e.currentTarget.style.boxShadow = "none";
-              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-xs text-white bg-[var(--blue)] hover:bg-[#165bc6] transition-colors shadow-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4 group-hover:text-[#FFF]" />
-              <span>NEW DOCUMENT</span>
+              <Plus className="w-4 h-4" /> UPLOAD DOCUMENT / OCR NOTE
             </button>
           </div>
         </div>
@@ -591,136 +563,109 @@ export const DocumentsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         {/* Search Bar */}
         <div className="relative flex-1 group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-[#FF9D1A] transition-colors" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] group-focus-within:text-[var(--blue)] transition-colors" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search documents by filename, note title, well ID, or keywords..."
-            className="w-full rounded-xl pl-11 pr-4 py-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition-all focus:shadow-[0_0_15px_rgba(255,140,0,0.2)]"
-            style={{ background: "rgba(10, 10, 10, 0.72)", border: "1px solid rgba(255, 145, 0, 0.15)", backdropFilter: "blur(14px)" }}
-            onFocus={(e) => e.target.style.borderColor = "rgba(255, 145, 0, 0.5)"}
-            onBlur={(e) => e.target.style.borderColor = "rgba(255, 145, 0, 0.15)"}
+            className="w-full bg-white border border-[var(--border)] rounded-xl pl-11 pr-10 py-3 text-xs text-[var(--text)] placeholder:text-[var(--text-faint)] focus:outline-none focus:border-[var(--blue)] shadow-sm transition-all"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#FF9D1A]"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        {/* ASK AI (Gemini RAG Chat) Button */}
+        {/* ChatBot Button */}
         <button
           onClick={() => setShowChatDrawer(true)}
-          className="flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl font-bold text-xs text-[#FF9D1A] transition-all group shrink-0 hover:-translate-y-[1px]"
-          style={{ background: "rgba(10, 10, 10, 0.72)", border: "1px solid rgba(255, 145, 0, 0.3)", backdropFilter: "blur(14px)" }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.boxShadow = "0 0 20px rgba(255,140,0,0.3)";
-            e.currentTarget.style.borderColor = "rgba(255, 145, 0, 0.6)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.boxShadow = "none";
-            e.currentTarget.style.borderColor = "rgba(255, 145, 0, 0.3)";
-          }}
+          className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs text-[var(--blue)] bg-white border border-[var(--border)] hover:bg-[var(--surface-2)] transition-colors shadow-sm shrink-0 cursor-pointer"
         >
-          <Sparkles className="w-4 h-4 text-[#FF9D1A] group-hover:rotate-12 transition-transform group-hover:brightness-125" />
-          <span className="tracking-wider group-hover:brightness-125">ChatBot</span>
-          <span className="w-2 h-2 rounded-full bg-[#FF9D1A] animate-pulse" />
+          <Sparkles className="w-4 h-4 text-[var(--blue)]" />
+          <span>ChatBot</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
         </button>
       </div>
 
       {/* Status Segmented Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-[rgba(255,145,0,0.15)] pb-2">
+      <div className="flex items-center gap-2 border-b border-[var(--border)] pb-2">
         <button
           onClick={() => setStatusFilter("ALL")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
             statusFilter === "ALL"
-              ? "text-[#FFF] shadow-[0_0_15px_rgba(255,140,0,0.2)]"
-              : "text-slate-400 hover:text-[#FF9D1A]"
+              ? "bg-[var(--blue)] text-white shadow-sm"
+              : "bg-white border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
           }`}
-          style={{
-            background: statusFilter === "ALL" ? "rgba(255,140,0,0.15)" : "rgba(10,10,10,0.5)",
-            border: statusFilter === "ALL" ? "1px solid rgba(255, 145, 0, 0.5)" : "1px solid rgba(255, 145, 0, 0.1)",
-          }}
         >
-          <Layers className={`w-3.5 h-3.5 ${statusFilter === "ALL" ? "text-[#FF9D1A]" : "text-slate-500"}`} />
+          <Layers className="w-3.5 h-3.5" />
           <span>ALL DOCUMENTS</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px]" style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,145,0,0.2)", color: statusFilter === "ALL" ? "#FFF" : "#888" }}>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusFilter === "ALL" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
             {unifiedItems.length}
           </span>
         </button>
 
         <button
           onClick={() => setStatusFilter("YET_TO_BE_VERIFIED")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
             statusFilter === "YET_TO_BE_VERIFIED"
-              ? "text-[#FFF] shadow-[0_0_15px_rgba(255,140,0,0.2)]"
-              : "text-slate-400 hover:text-[#FF9D1A]"
+              ? "bg-[var(--blue)] text-white shadow-sm"
+              : "bg-white border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
           }`}
-          style={{
-            background: statusFilter === "YET_TO_BE_VERIFIED" ? "rgba(255,140,0,0.15)" : "rgba(10,10,10,0.5)",
-            border: statusFilter === "YET_TO_BE_VERIFIED" ? "1px solid rgba(255, 145, 0, 0.5)" : "1px solid rgba(255, 145, 0, 0.1)",
-          }}
         >
-          <Clock className={`w-3.5 h-3.5 ${statusFilter === "YET_TO_BE_VERIFIED" ? "text-[#FF9D1A]" : "text-slate-500"}`} />
+          <Clock className="w-3.5 h-3.5" />
           <span>YET TO BE VERIFIED</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px]" style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,145,0,0.2)", color: statusFilter === "YET_TO_BE_VERIFIED" ? "#FFF" : "#888" }}>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusFilter === "YET_TO_BE_VERIFIED" ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800"}`}>
             {unifiedItems.filter((i) => i.verificationStatus === "YET_TO_BE_VERIFIED").length}
           </span>
         </button>
 
         <button
           onClick={() => setStatusFilter("VERIFIED")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
             statusFilter === "VERIFIED"
-              ? "text-[#FFF] shadow-[0_0_15px_rgba(255,140,0,0.2)]"
-              : "text-slate-400 hover:text-[#FF9D1A]"
+              ? "bg-[var(--blue)] text-white shadow-sm"
+              : "bg-white border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
           }`}
-          style={{
-            background: statusFilter === "VERIFIED" ? "rgba(255,140,0,0.15)" : "rgba(10,10,10,0.5)",
-            border: statusFilter === "VERIFIED" ? "1px solid rgba(255, 145, 0, 0.5)" : "1px solid rgba(255, 145, 0, 0.1)",
-          }}
         >
-          <ShieldCheck className={`w-3.5 h-3.5 ${statusFilter === "VERIFIED" ? "text-[#FF9D1A]" : "text-slate-500"}`} />
+          <ShieldCheck className="w-3.5 h-3.5" />
           <span>VERIFIED</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px]" style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,145,0,0.2)", color: statusFilter === "VERIFIED" ? "#FFF" : "#888" }}>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusFilter === "VERIFIED" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"}`}>
             {unifiedItems.filter((i) => i.verificationStatus === "VERIFIED").length}
           </span>
         </button>
       </div>
 
       {/* Unified Documents Table List */}
-      <div 
-        className="rounded-2xl overflow-hidden shadow-[0_8px_35px_rgba(0,0,0,0.35)]"
-        style={{ background: "rgba(10, 10, 10, 0.72)", backdropFilter: "blur(14px)", border: "1px solid rgba(255, 145, 0, 0.15)", borderTop: "1px solid rgba(255,145,0,0.4)" }}
-      >
-        <div className="p-4 flex items-center justify-between text-xs font-bold text-slate-300" style={{ borderBottom: "1px solid rgba(255,145,0,0.15)", background: "rgba(0,0,0,0.2)" }}>
-          <span className="flex items-center gap-2"><FileText className="w-4 h-4 text-[#FF9D1A]" /> Documents & OCR Ingestions ({filteredItems.length} records)</span>
-          <span className="text-[11px] text-slate-400">Associated Active Well: <strong className="text-[#FF9D1A]">{selectedWell}</strong></span>
+      <div className="bg-white border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
+        <div className="p-4 flex items-center justify-between text-xs font-bold text-[var(--navy)] bg-[var(--surface-2)] border-b border-[var(--border)]">
+          <span className="flex items-center gap-2"><FileText className="w-4 h-4 text-[var(--blue)]" /> Documents &amp; OCR Ingestions ({filteredItems.length} records)</span>
+          <span className="text-[11px] text-[var(--text-muted)]">Associated Active Well: <strong className="text-[var(--blue)]">{selectedWell}</strong></span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full text-left text-xs border-collapse min-w-[900px]">
             <thead>
-              <tr className="text-[#FF9D1A] font-bold tracking-wider" style={{ borderBottom: "1px solid rgba(255,145,0,0.15)", background: "rgba(0,0,0,0.3)" }}>
-                <th className="p-3.5 font-semibold text-[11px]">SOURCE / TYPE</th>
-                <th className="p-3.5 font-semibold text-[11px]">DOCUMENT TITLE / FILENAME</th>
-                <th className="p-3.5 font-semibold text-[11px]">UPLOADED AT</th>
-                <th className="p-3.5 font-semibold text-[11px]">STATUS</th>
-                <th className="p-3.5 font-semibold text-[11px]">ENTITIES / EVENTS</th>
-                <th className="p-3.5 text-right font-semibold text-[11px]">ACTIONS</th>
+              <tr className="bg-slate-50 border-b border-[var(--border)] text-[var(--text-muted)] font-mono font-bold tracking-wider">
+                <th className="p-3.5 text-[11px]">SOURCE / TYPE</th>
+                <th className="p-3.5 text-[11px]">DOCUMENT TITLE / FILENAME</th>
+                <th className="p-3.5 text-[11px]">UPLOADED AT</th>
+                <th className="p-3.5 text-[11px]">STATUS</th>
+                <th className="p-3.5 text-[11px]">ENTITIES / EVENTS</th>
+                <th className="p-3.5 text-right text-[11px]">ACTIONS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[rgba(255,145,0,0.05)]">
+            <tbody className="divide-y divide-[var(--border)] text-[12.5px]">
               {filteredItems.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={6} className="p-12 text-center text-slate-500">
-                    <FileText className="w-8 h-8 mx-auto text-slate-600 mb-2 opacity-50" />
-                    <p className="font-bold text-sm text-slate-400">No documents found matching this filter.</p>
-                    <p className="text-xs text-slate-600 mt-1">Click "NEW DOCUMENT" to upload reports or handwritten notes.</p>
+                  <td colSpan={6} className="p-12 text-center text-[var(--text-muted)]">
+                    <FileText className="w-8 h-8 mx-auto text-slate-400 mb-2" />
+                    <p className="font-semibold text-sm text-[var(--text)]">No documents found matching this filter.</p>
+                    <p className="text-xs text-[var(--text-muted)] mt-1">Click "UPLOAD DOCUMENT / OCR NOTE" to ingest reports or handwritten field notes.</p>
                   </td>
                 </tr>
               )}
@@ -729,27 +674,18 @@ export const DocumentsPage: React.FC = () => {
                 <tr
                   key={item.id}
                   onClick={() => openItemDetails(item)}
-                  className="cursor-pointer transition-colors group"
-                  style={{ background: "rgba(0,0,0,0.4)" }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(255,145,0,0.05)";
-                    e.currentTarget.style.boxShadow = "inset 2px 0 0 #FF9D1A, inset -2px 0 0 #FF9D1A";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    e.currentTarget.style.boxShadow = "none";
-                  }}
+                  className="hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
                 >
                   {/* Source Type Badge */}
                   <td className="p-3.5">
                     {item.sourceType === "DIGITAL_DOC" ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all group-hover:brightness-125 group-hover:shadow-[0_0_10px_rgba(255,145,0,0.2)]" style={{ background: "rgba(10,10,10,0.6)", color: "#FF9D1A", border: "1px solid rgba(255,145,0,0.3)" }}>
-                        <FileCode className="w-3 h-3 text-[#FF9D1A]" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        <FileCode className="w-3 h-3 text-blue-600" />
                         DIGITAL {item.fileType}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all group-hover:brightness-125 group-hover:shadow-[0_0_10px_rgba(255,145,0,0.2)]" style={{ background: "rgba(10,10,10,0.6)", color: "#FF9D1A", border: "1px solid rgba(255,145,0,0.3)" }}>
-                        <ImageIcon className="w-3 h-3 text-[#FF9D1A]" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                        <ImageIcon className="w-3 h-3 text-purple-600" />
                         HANDWRITTEN OCR
                       </span>
                     )}
@@ -757,37 +693,37 @@ export const DocumentsPage: React.FC = () => {
 
                   {/* Document Title / Filename */}
                   <td className="p-3.5">
-                    <div className="font-bold text-slate-100 group-hover:text-white transition-colors flex items-center gap-2">
-                      <span className="truncate max-w-xs sm:max-w-md group-hover:brightness-125">{item.title}</span>
+                    <div className="font-bold text-[var(--navy)] truncate max-w-xs sm:max-w-md">
+                      {item.title}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono mt-0.5 flex items-center gap-2">
+                    <div className="text-[10.5px] text-[var(--text-muted)] font-mono mt-0.5 flex items-center gap-2">
                       <span>ID: {item.id.slice(0, 16)}...</span>
                       {item.wellId && <span>• Well: {item.wellId}</span>}
                     </div>
                   </td>
 
                   {/* Upload Date */}
-                  <td className="p-3.5 text-slate-400 text-[11px] whitespace-nowrap">
+                  <td className="p-3.5 text-[var(--text-muted)] text-[11.5px] font-mono whitespace-nowrap">
                     {new Date(item.createdAt).toLocaleDateString()} {new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </td>
 
                   {/* Verification Status */}
                   <td className="p-3.5">
                     {item.verificationStatus === "VERIFIED" && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all" style={{ background: "rgba(10,10,10,0.6)", color: "#10b981", border: "1px solid rgba(16, 185, 129, 0.4)", boxShadow: "0 0 10px rgba(16, 185, 129, 0.1)" }}>
-                        <CheckCircle2 className="w-3 h-3 text-[#10b981]" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                         VERIFIED
                       </span>
                     )}
                     {item.verificationStatus === "YET_TO_BE_VERIFIED" && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold animate-pulse transition-all" style={{ background: "rgba(10,10,10,0.6)", color: "#f59e0b", border: "1px solid rgba(245, 158, 11, 0.4)", boxShadow: "0 0 10px rgba(245, 158, 11, 0.1)" }}>
-                        <Clock className="w-3 h-3 text-[#f59e0b]" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        <Clock className="w-3 h-3 text-amber-600" />
                         NEEDS REVIEW
                       </span>
                     )}
                     {item.verificationStatus === "REJECTED" && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all" style={{ background: "rgba(10,10,10,0.6)", color: "#ef4444", border: "1px solid rgba(239, 68, 68, 0.4)", boxShadow: "0 0 10px rgba(239, 68, 68, 0.1)" }}>
-                        <XCircle className="w-3 h-3 text-[#ef4444]" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                        <XCircle className="w-3 h-3 text-red-600" />
                         REJECTED
                       </span>
                     )}
@@ -796,11 +732,11 @@ export const DocumentsPage: React.FC = () => {
                   {/* Extracted Entities / Events */}
                   <td className="p-3.5">
                     {item.sourceType === "DIGITAL_DOC" ? (
-                      <span className="text-[11px] text-[#FF9D1A] font-bold opacity-80 group-hover:opacity-100">
+                      <span className="text-[11px] text-[var(--blue)] font-semibold">
                         {item.eventsCount} events parsed
                       </span>
                     ) : (
-                      <span className="text-[11px] text-rose-400 font-bold opacity-80 group-hover:opacity-100">
+                      <span className="text-[11px] text-amber-700 font-semibold">
                         {item.confidenceLevel || "HIGH"} confidence
                       </span>
                     )}
@@ -814,17 +750,8 @@ export const DocumentsPage: React.FC = () => {
                         <button
                           onClick={(e) => handleDirectVerifyNote(item, e)}
                           disabled={verifyingNoteId === item.id}
-                          className="px-3 py-1.5 rounded-lg disabled:opacity-50 text-[#10b981] text-[11px] font-bold transition shadow-sm flex items-center gap-1 hover:-translate-y-[1px]"
-                          style={{ background: "rgba(10,10,10,0.6)", border: "1px solid rgba(16,185,129,0.3)" }}
+                          className="px-3 py-1.5 rounded-lg disabled:opacity-50 text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-bold transition shadow-sm flex items-center gap-1 cursor-pointer"
                           title="Quick Approve & Verify Note"
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = "rgba(16,185,129,0.6)";
-                            e.currentTarget.style.boxShadow = "0 0 15px rgba(16,185,129,0.3)";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = "rgba(16,185,129,0.3)";
-                            e.currentTarget.style.boxShadow = "none";
-                          }}
                         >
                           {verifyingNoteId === item.id ? (
                             <RefreshCw className="w-3 h-3 animate-spin" />
@@ -837,23 +764,11 @@ export const DocumentsPage: React.FC = () => {
 
                       <button
                         onClick={() => openItemDetails(item)}
-                        className="px-3 py-1.5 rounded-lg text-[#FF9D1A] text-[11px] font-bold transition flex items-center gap-1 hover:-translate-y-[1px]"
-                        style={{ background: "rgba(10,10,10,0.6)", border: "1px solid rgba(255,145,0,0.3)" }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = "rgba(255,145,0,0.8)";
-                          e.currentTarget.style.boxShadow = "0 0 18px rgba(255,140,0,0.45)";
-                          e.currentTarget.style.background = "rgba(255,145,0,0.15)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = "rgba(255,145,0,0.3)";
-                          e.currentTarget.style.boxShadow = "none";
-                          e.currentTarget.style.background = "rgba(10,10,10,0.6)";
-                        }}
+                        className="px-3 py-1.5 rounded-lg text-[var(--blue)] bg-white border border-[var(--border)] hover:bg-[var(--surface-2)] text-[11px] font-bold transition flex items-center gap-1 cursor-pointer shadow-sm"
                       >
-                        <Eye className="w-3 h-3 text-[#FF9D1A]" />
+                        <Eye className="w-3 h-3 text-[var(--blue)]" />
                         <span>{item.verificationStatus === "YET_TO_BE_VERIFIED" ? "REVIEW" : "VIEW"}</span>
                       </button>
-
                     </div>
                   </td>
                 </tr>
@@ -865,354 +780,217 @@ export const DocumentsPage: React.FC = () => {
 
       {/* ── NEW DOCUMENT MODAL ── */}
       {showUploadModal && (
-        <div className="fixed top-[70px] bottom-0 right-0 z-50 flex items-center justify-center p-4 transition-all duration-300" style={{ left: "var(--sidebar-offset)", background: "rgba(0, 0, 0, 0.75)", backdropFilter: "blur(8px)" }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
           {/* Modal Container */}
-          <div 
-            className="w-full max-w-[850px] rounded-3xl shadow-2xl flex flex-col relative overflow-hidden"
-            style={{
-              background: "rgba(10, 10, 10, 0.85)",
-              backdropFilter: "blur(24px)",
-              WebkitBackdropFilter: "blur(24px)",
-              border: "1px solid rgba(255, 122, 0, 0.25)",
-              boxShadow: "0 0 60px rgba(255, 122, 0, 0.08), inset 0 0 20px rgba(255, 122, 0, 0.02)",
-            }}
-          >
-            {/* Subtle ambient lighting behind modal content */}
-            <div className="absolute inset-0 pointer-events-none z-0">
-              <div className="absolute top-0 left-1/4 w-[400px] h-[150px] bg-[#FF7A00] rounded-full mix-blend-screen blur-[100px] opacity-[0.06]" />
+          <div className="w-full max-w-[800px] bg-white border border-[var(--border)] rounded-2xl shadow-2xl flex flex-col overflow-hidden relative p-8">
+            {/* HEADER */}
+            <div className="flex items-center justify-between w-full mb-6 pb-4 border-b border-[var(--border)]">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 shrink-0">
+                  <UploadCloud className="w-6 h-6 text-[var(--blue)]" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-[var(--navy)] tracking-tight">
+                    ADD NEW DOCUMENT
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 font-mono">
+                    Select document category for ingestion
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowUploadModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="relative z-10 flex flex-col w-full h-full p-8 md:p-10">
-              {/* HEADER */}
-              <div className="flex items-start justify-between w-full mb-8">
-                <div className="flex items-center gap-5">
-                  {/* Glowing Icon Container */}
-                  <div 
-                    className="flex items-center justify-center w-[54px] h-[54px] rounded-[16px] shrink-0"
-                    style={{
-                      background: "rgba(255, 122, 0, 0.05)",
-                      border: "1px solid rgba(255, 122, 0, 0.35)",
-                      boxShadow: "0 0 20px rgba(255, 122, 0, 0.15), inset 0 0 10px rgba(255, 122, 0, 0.1)",
-                    }}
-                  >
-                    <UploadCloud className="w-7 h-7 text-[#FF7A00] drop-shadow-[0_0_8px_rgba(255,122,0,0.8)]" strokeWidth={2} />
+            {/* TABS */}
+            <div className="flex gap-4 mb-6">
+              {/* Digital Tab */}
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadTab("DIGITAL");
+                  setUploadMsg(null);
+                }}
+                className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2.5 font-bold text-xs transition-all cursor-pointer ${
+                  uploadTab === "DIGITAL"
+                    ? "bg-[var(--blue)] text-white shadow-sm"
+                    : "bg-white border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
+                }`}
+              >
+                <FileCode className="w-4 h-4" />
+                <span>DIGITAL FILE (PDF / DOCX / TXT)</span>
+              </button>
+
+              {/* OCR Tab */}
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadTab("OCR");
+                  setUploadMsg(null);
+                }}
+                className={`flex-1 py-3 px-4 rounded-xl flex items-center justify-center gap-2.5 font-bold text-xs transition-all cursor-pointer ${
+                  uploadTab === "OCR"
+                    ? "bg-[var(--blue)] text-white shadow-sm"
+                    : "bg-white border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
+                }`}
+              >
+                <ImageIcon className="w-4 h-4" />
+                <span>HANDWRITTEN NOTE / OCR</span>
+              </button>
+            </div>
+
+            {/* DESCRIPTION & UPLOAD ZONE */}
+            <div className="flex-1 flex flex-col min-h-0 w-full">
+              {uploadTab === "DIGITAL" ? (
+                <div className="relative w-full rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/40 hover:bg-blue-50/80 flex flex-col items-center justify-center p-10 transition-colors cursor-pointer text-center">
+                  <input
+                    type="file"
+                    onChange={handleDigitalFileUpload}
+                    accept=".pdf,.txt,.csv,.docx,.log"
+                    disabled={uploading}
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full disabled:cursor-not-allowed z-20"
+                  />
+
+                  <div className="w-14 h-14 rounded-full bg-white border border-blue-200 flex items-center justify-center mb-4 shadow-sm">
+                    <UploadCloud className={`w-7 h-7 text-[var(--blue)] ${uploading ? 'animate-bounce' : ''}`} />
                   </div>
-                  <div className="flex flex-col justify-center">
-                    <h3 className="text-[22px] md:text-[24px] font-bold text-white uppercase tracking-wide leading-tight" style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif" }}>
-                      ADD NEW DOCUMENT
-                    </h3>
-                    <p className="text-[13px] text-[#9AA0A6] mt-1 font-mono tracking-wide">
-                      Select document category for ingestion
-                    </p>
-                  </div>
+
+                  <h4 className="text-base font-bold text-[var(--navy)] mb-1">
+                    {uploading ? (
+                      "Parsing & Verifying Document..."
+                    ) : (
+                      <>Click or Drag <span className="text-[var(--blue)]">PDF / DOCX / TXT</span> here</>
+                    )}
+                  </h4>
+
+                  <p className="text-xs text-[var(--text-muted)] font-mono">
+                    Supports PDF, TXT, CSV, DOCX (Max 50MB) • Auto-Verified
+                  </p>
                 </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed font-sans">
+                    Upload photos or scans of handwritten field notes, shift logs, or inspection checklists. Selected OCR Engine will transcribe and place the document in the verification queue.
+                  </p>
 
-                <button
-                  onClick={() => setShowUploadModal(false)}
-                  className="group flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 shrink-0"
-                  style={{
-                    background: "rgba(255, 255, 255, 0.03)",
-                    border: "1px solid rgba(255, 255, 255, 0.08)",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(255, 122, 0, 0.1)";
-                    e.currentTarget.style.border = "1px solid rgba(255, 122, 0, 0.4)";
-                    e.currentTarget.style.boxShadow = "0 0 15px rgba(255, 122, 0, 0.2)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
-                    e.currentTarget.style.border = "1px solid rgba(255, 255, 255, 0.08)";
-                    e.currentTarget.style.boxShadow = "none";
-                  }}
-                >
-                  <X className="w-5 h-5 text-[#9AA0A6] group-hover:text-[#FF7A00] transition-colors" strokeWidth={2} />
-                </button>
-              </div>
-
-              {/* HEADER SEPARATOR */}
-              <div className="w-full h-[1px] mb-8" style={{ background: "linear-gradient(90deg, rgba(255, 122, 0, 0.15) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.02) 100%)" }} />
-
-              {/* TABS */}
-              <div className="flex flex-col sm:flex-row w-full gap-4 mb-10">
-                {/* Digital Tab */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUploadTab("DIGITAL");
-                    setUploadMsg(null);
-                  }}
-                  className="flex-1 py-4 px-6 rounded-[14px] flex items-center justify-center gap-3 transition-all duration-300"
-                  style={uploadTab === "DIGITAL" ? {
-                    background: "rgba(255, 122, 0, 0.08)",
-                    border: "1px solid rgba(255, 122, 0, 0.6)",
-                    boxShadow: "0 0 25px rgba(255, 122, 0, 0.15), inset 0 0 12px rgba(255, 122, 0, 0.08)",
-                  } : {
-                    background: "rgba(255, 255, 255, 0.02)",
-                    border: "1px solid rgba(255, 255, 255, 0.06)",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (uploadTab !== "DIGITAL") {
-                      e.currentTarget.style.border = "1px solid rgba(255, 122, 0, 0.3)";
-                      e.currentTarget.style.background = "rgba(255, 122, 0, 0.03)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (uploadTab !== "DIGITAL") {
-                      e.currentTarget.style.border = "1px solid rgba(255, 255, 255, 0.06)";
-                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.02)";
-                    }
-                  }}
-                >
-                  <FileCode className={`w-5 h-5 ${uploadTab === "DIGITAL" ? "text-[#FF7A00] drop-shadow-[0_0_5px_rgba(255,122,0,0.8)]" : "text-[#7A8086]"}`} strokeWidth={2} />
-                  <span className={`text-[13px] tracking-widest font-bold ${uploadTab === "DIGITAL" ? "text-[#FF7A00] drop-shadow-[0_0_8px_rgba(255,122,0,0.3)]" : "text-[#7A8086]"}`}>
-                    DIGITAL FILE (PDF / DOCX / TXT)
-                  </span>
-                </button>
-
-                {/* OCR Tab */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUploadTab("OCR");
-                    setUploadMsg(null);
-                  }}
-                  className="flex-1 py-4 px-6 rounded-[14px] flex items-center justify-center gap-3 transition-all duration-300"
-                  style={uploadTab === "OCR" ? {
-                    background: "rgba(255, 122, 0, 0.08)",
-                    border: "1px solid rgba(255, 122, 0, 0.6)",
-                    boxShadow: "0 0 25px rgba(255, 122, 0, 0.15), inset 0 0 12px rgba(255, 122, 0, 0.08)",
-                  } : {
-                    background: "rgba(255, 255, 255, 0.02)",
-                    border: "1px solid rgba(255, 255, 255, 0.06)",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (uploadTab !== "OCR") {
-                      e.currentTarget.style.border = "1px solid rgba(255, 122, 0, 0.3)";
-                      e.currentTarget.style.background = "rgba(255, 122, 0, 0.03)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (uploadTab !== "OCR") {
-                      e.currentTarget.style.border = "1px solid rgba(255, 255, 255, 0.06)";
-                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.02)";
-                    }
-                  }}
-                >
-                  <ImageIcon className={`w-5 h-5 ${uploadTab === "OCR" ? "text-[#FF7A00] drop-shadow-[0_0_5px_rgba(255,122,0,0.8)]" : "text-[#7A8086]"}`} strokeWidth={2} />
-                  <span className={`text-[13px] tracking-widest font-bold ${uploadTab === "OCR" ? "text-[#FF7A00] drop-shadow-[0_0_8px_rgba(255,122,0,0.3)]" : "text-[#7A8086]"}`}>
-                    HANDWRITTEN NOTE / OCR
-                  </span>
-                </button>
-              </div>
-
-              {/* DESCRIPTION & UPLOAD ZONE */}
-              <div className="flex-1 flex flex-col min-h-0 w-full px-2">
-                {uploadTab === "DIGITAL" ? (
-                  <>
-                    <div 
-                      className="relative w-full rounded-[24px] flex flex-col items-center justify-center p-12 transition-all duration-300 group"
-                      style={{
-                        background: "rgba(5, 5, 5, 0.4)",
-                        border: "1px dashed rgba(255, 122, 0, 0.3)",
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = "rgba(255, 122, 0, 0.03)";
-                        e.currentTarget.style.border = "1px dashed rgba(255, 122, 0, 0.7)";
-                        e.currentTarget.style.boxShadow = "inset 0 0 40px rgba(255, 122, 0, 0.05), 0 0 20px rgba(255, 122, 0, 0.05)";
-                        const iconContainer = e.currentTarget.querySelector('.upload-icon-container') as HTMLElement;
-                        if (iconContainer) {
-                          iconContainer.style.boxShadow = "0 0 30px rgba(255, 122, 0, 0.2), inset 0 0 15px rgba(255, 122, 0, 0.15)";
-                          iconContainer.style.transform = "scale(1.05)";
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = "rgba(5, 5, 5, 0.4)";
-                        e.currentTarget.style.border = "1px dashed rgba(255, 122, 0, 0.3)";
-                        e.currentTarget.style.boxShadow = "none";
-                        const iconContainer = e.currentTarget.querySelector('.upload-icon-container') as HTMLElement;
-                        if (iconContainer) {
-                          iconContainer.style.boxShadow = "0 0 20px rgba(255, 122, 0, 0.08), inset 0 0 10px rgba(255, 122, 0, 0.05)";
-                          iconContainer.style.transform = "scale(1)";
-                        }
-                      }}
-                    >
-                      <input
-                        type="file"
-                        onChange={handleDigitalFileUpload}
-                        accept=".pdf,.txt,.csv,.docx,.log"
-                        disabled={uploading}
-                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full disabled:cursor-not-allowed z-20"
-                      />
-                      
-                      {/* Concentric Glow Rings */}
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[160px] h-[160px] rounded-full border border-[rgba(255,122,0,0.05)] pointer-events-none" />
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120px] h-[120px] rounded-full border border-[rgba(255,122,0,0.1)] pointer-events-none" />
-                      
-                      {/* Center Icon Container */}
-                      <div 
-                        className="upload-icon-container relative z-10 flex items-center justify-center w-[80px] h-[80px] rounded-full mb-8 transition-all duration-300"
-                        style={{
-                          background: "rgba(10, 10, 10, 0.8)",
-                          border: "1px solid rgba(255, 122, 0, 0.2)",
-                          boxShadow: "0 0 20px rgba(255, 122, 0, 0.08), inset 0 0 10px rgba(255, 122, 0, 0.05)",
-                        }}
-                      >
-                        <UploadCloud className={`w-9 h-9 text-[#FF7A00] drop-shadow-[0_0_10px_rgba(255,122,0,0.6)] ${uploading ? 'animate-bounce' : ''}`} strokeWidth={2} />
+                  <form onSubmit={handleOcrSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-[var(--navy)] uppercase tracking-wider block font-mono">Note Title (Optional)</label>
+                        <input
+                          type="text"
+                          value={ocrTitle}
+                          onChange={(e) => setOcrTitle(e.target.value)}
+                          placeholder="e.g. Shift B - Pump 2 Inspection Log"
+                          className="w-full bg-white border border-[var(--border)] rounded-lg px-3.5 py-2.5 text-xs text-[var(--text)] placeholder:text-[var(--text-faint)] focus:outline-none focus:border-[var(--blue)] shadow-sm"
+                        />
                       </div>
-
-                      <h4 className="relative z-10 text-[20px] font-bold text-white mb-3">
-                        {uploading ? (
-                          "Parsing & Verifying Document..."
-                        ) : (
-                          <>Click or Drag <span className="text-[#FF7A00]">PDF/DOCX/TXT</span> here</>
-                        )}
-                      </h4>
-                      
-                      <p className="relative z-10 text-[13px] text-[#7A8086] flex items-center gap-2 font-mono">
-                        Supports PDF, TXT, CSV, DOCX (Max 50MB) 
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#FF7A00] drop-shadow-[0_0_4px_rgba(255,122,0,0.8)]"></span>
-                        Auto-Verified
-                      </p>
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-[var(--navy)] uppercase tracking-wider block font-mono">OCR Engine</label>
+                        <select
+                          value={ocrModel}
+                          onChange={(e) => setOcrModel(e.target.value)}
+                          className="w-full bg-white border border-[var(--border)] rounded-lg px-3.5 py-2.5 text-xs text-[var(--navy)] font-semibold focus:outline-none focus:border-[var(--blue)] shadow-sm cursor-pointer"
+                        >
+                          <option value="mistral-ocr-latest">Mistral OCR Engine</option>
+                          <option value="pixtral-12b-2409">Pixtral Vision Engine</option>
+                        </select>
+                      </div>
                     </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[14px] text-[#A1A1AA] leading-relaxed font-mono max-w-[700px] mb-8">
-                      Upload photos or scans of handwritten field notes, shift logs, or inspection checklists. Selected OCR Engine will transcribe and place the document in the verification queue.
-                    </p>
 
-                    <form onSubmit={handleOcrSubmit} className="space-y-5">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div className="space-y-2">
-                          <label className="text-[12px] font-bold text-[#A1A1AA] uppercase tracking-wider block font-mono">Note Title (Optional)</label>
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-[var(--navy)] uppercase tracking-wider block font-mono">Handwritten Image File</label>
+                      {!ocrFile ? (
+                        <div className="relative w-full rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 flex items-center p-4 transition-colors cursor-pointer">
                           <input
-                            type="text"
-                            value={ocrTitle}
-                            onChange={(e) => setOcrTitle(e.target.value)}
-                            placeholder="e.g. Shift B - Pump 2 Inspection Log"
-                            className="w-full bg-[rgba(5,5,5,0.4)] border border-[rgba(255,255,255,0.08)] rounded-[12px] px-4 py-3 text-[13px] text-white placeholder-[#7A8086] focus:outline-none focus:border-[#FF7A00] focus:ring-1 focus:ring-[#FF7A00]/50 transition-all font-mono"
+                            type="file"
+                            accept="image/*,.pdf"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) setOcrFile(f);
+                            }}
+                            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
                           />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[12px] font-bold text-[#A1A1AA] uppercase tracking-wider block font-mono">OCR Engine</label>
-                          <select
-                            value={ocrModel}
-                            onChange={(e) => setOcrModel(e.target.value)}
-                            className="w-full bg-[rgba(5,5,5,0.4)] border border-[rgba(255,255,255,0.08)] rounded-[12px] px-4 py-3 text-[13px] text-white focus:outline-none focus:border-[#FF7A00] focus:ring-1 focus:ring-[#FF7A00]/50 transition-all font-mono"
-                          >
-                            <option value="mistral-ocr-latest">Mistral OCR Engine</option>
-                            <option value="pixtral-12b-2409">Pixtral Vision Engine</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-[12px] font-bold text-[#A1A1AA] uppercase tracking-wider block font-mono">Handwritten Image File</label>
-                        {!ocrFile ? (
-                          <div 
-                            className="relative w-full rounded-[16px] flex items-center p-6 transition-all duration-300 hover:border-[#FF7A00]/60 cursor-pointer"
-                            style={{
-                              background: "rgba(5, 5, 5, 0.4)",
-                              border: "1px dashed rgba(255, 122, 0, 0.3)",
-                            }}
-                          >
-                            <input
-                              type="file"
-                              accept="image/*,.pdf"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) setOcrFile(f);
-                              }}
-                              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
-                            />
-                            <div className="flex items-center gap-4 w-full pointer-events-none">
-                              <div className="p-3 bg-[rgba(255,122,0,0.05)] rounded-xl border border-[rgba(255,122,0,0.2)] text-[#FF7A00]">
-                                <ImageIcon className="w-5 h-5" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-[14px] font-bold text-white truncate">
-                                  Click or drag to select handwritten image / PDF...
-                                </p>
-                                <p className="text-[11px] text-[#A1A1AA] font-mono mt-0.5">Supports JPG, PNG, WEBP, PDF</p>
-                              </div>
+                          <div className="flex items-center gap-3 w-full pointer-events-none">
+                            <div className="p-2.5 bg-white rounded-lg border border-slate-200 text-[var(--blue)] shadow-sm">
+                              <ImageIcon className="w-5 h-5" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold text-[var(--navy)] truncate">
+                                Click or drag to select handwritten image / PDF...
+                              </p>
+                              <p className="text-[10.5px] text-[var(--text-muted)] font-mono">Supports JPG, PNG, WEBP, PDF</p>
                             </div>
                           </div>
-                        ) : (
-                          <div 
-                            className="w-full rounded-[16px] flex items-center justify-between p-4 transition-all duration-300"
-                            style={{
-                              background: "rgba(10, 10, 10, 0.6)",
-                              border: "1px solid rgba(255, 122, 0, 0.4)",
-                            }}
-                          >
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <div className="p-2.5 bg-[rgba(255,122,0,0.1)] rounded-xl border border-[rgba(255,122,0,0.3)] text-[#FF7A00] shrink-0">
-                                <ImageIcon className="w-5 h-5" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-[13px] font-bold text-white truncate font-mono">
-                                  {ocrFile.name}
-                                </p>
-                                <p className="text-[11px] text-emerald-400 font-mono mt-0.5">
-                                  {(ocrFile.size / 1024).toFixed(1)} KB • Ready for OCR processing
-                                </p>
-                              </div>
+                        </div>
+                      ) : (
+                        <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-between p-3.5 shadow-sm">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="p-2 bg-white rounded-lg border border-[var(--border)] text-[var(--blue)] shrink-0 shadow-sm">
+                              <ImageIcon className="w-5 h-5" />
                             </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-[var(--navy)] truncate font-mono">
+                                {ocrFile.name}
+                              </p>
+                              <p className="text-[10.5px] text-emerald-700 font-mono">
+                                {(ocrFile.size / 1024).toFixed(1)} KB • Ready for OCR processing
+                              </p>
+                            </div>
+                          </div>
 
-                            <div className="flex items-center gap-2 shrink-0 ml-3">
-                              <label className="cursor-pointer px-3 py-2 rounded-[10px] text-[11px] font-mono text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all">
-                                Change
-                                <input
-                                  type="file"
-                                  accept="image/*,.pdf"
-                                  className="hidden"
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    if (f) setOcrFile(f);
-                                  }}
-                                />
-                              </label>
-
-                              <button 
-                                type="submit"
-                                className="px-5 py-2.5 rounded-[10px] text-[12px] font-bold text-white transition-all flex items-center gap-2 cursor-pointer shadow-lg"
-                                style={{
-                                  background: "linear-gradient(135deg, #FF7A00, #FF5500)",
-                                  border: "1px solid rgba(255, 122, 0, 0.8)",
-                                  boxShadow: "0 0 15px rgba(255, 122, 0, 0.3)",
+                          <div className="flex items-center gap-2 shrink-0 ml-3">
+                            <label className="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-muted)] bg-white border border-[var(--border)] hover:bg-slate-50 transition-colors shadow-sm">
+                              Change
+                              <input
+                                type="file"
+                                accept="image/*,.pdf"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) setOcrFile(f);
                                 }}
-                                disabled={uploading}
-                              >
-                                {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                                <span>{uploading ? "TRANSCRIBING..." : "RUN TRANSCRIBER"}</span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </form>
-                  </>
-                )}
+                              />
+                            </label>
 
-                {/* Status Message Area */}
-                {uploadMsg && (
-                  <div
-                    className="mt-6 p-4 rounded-[12px] text-[13px] font-mono flex items-center gap-3 transition-all"
-                    style={
-                      uploadMsg.type === "success"
-                        ? { background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.3)", color: "#34d399" }
-                        : uploadMsg.type === "duplicate"
-                        ? { background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)", color: "#fbbf24" }
-                        : { background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#f87171" }
-                    }
-                  >
-                    {uploadMsg.type === "success" && <CheckCircle2 className="w-5 h-5 shrink-0" />}
-                    {uploadMsg.type === "duplicate" && <AlertTriangle className="w-5 h-5 shrink-0" />}
-                    {uploadMsg.type === "error" && <XCircle className="w-5 h-5 shrink-0" />}
-                    <span>{uploadMsg.text}</span>
-                  </div>
-                )}
-              </div>
+                            <button
+                              type="submit"
+                              disabled={uploading}
+                              className="px-4 py-2 rounded-lg text-xs font-bold text-white bg-[var(--blue)] hover:bg-[#165bc6] transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                            >
+                              {uploading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                              <span>{uploading ? "TRANSCRIBING..." : "RUN TRANSCRIBER"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Status Message Area */}
+              {uploadMsg && (
+                <div
+                  className={`mt-4 p-3.5 rounded-lg text-xs font-mono flex items-center gap-2.5 border ${
+                    uploadMsg.type === "success"
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : uploadMsg.type === "duplicate"
+                      ? "bg-amber-50 border-amber-200 text-amber-800"
+                      : "bg-red-50 border-red-200 text-red-800"
+                  }`}
+                >
+                  {uploadMsg.type === "success" && <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />}
+                  {uploadMsg.type === "duplicate" && <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />}
+                  {uploadMsg.type === "error" && <XCircle className="w-4 h-4 shrink-0 text-red-600" />}
+                  <span>{uploadMsg.text}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1220,74 +998,51 @@ export const DocumentsPage: React.FC = () => {
 
       {/* ── DOCUMENT & NOTE DETAIL / VERIFICATION MODAL ── */}
       {activeItem && (
-        <div className="fixed top-[70px] bottom-0 right-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-all duration-300" style={{ left: "var(--sidebar-offset)", background: "rgba(0,0,0,0.65)", backdropFilter: "blur(5px)" }}>
-          <div 
-            className="flex flex-col overflow-hidden relative"
-            style={{ 
-              maxWidth: "1400px", 
-              width: "92vw", 
-              height: "90vh", 
-              background: "rgba(8, 8, 8, 0.88)", 
-              backdropFilter: "blur(18px)", 
-              border: "1px solid rgba(255, 122, 0, 0.45)", 
-              boxShadow: "0 0 35px rgba(255, 122, 0, 0.10)", 
-              borderRadius: "20px" 
-            }}
-          >
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm">
+          <div className="w-full max-w-[1400px] h-[90vh] bg-white border border-[var(--border)] rounded-2xl shadow-2xl flex flex-col overflow-hidden relative">
             {/* Modal Header - Fixed at top */}
-            <div className="shrink-0 sticky top-0 z-20 px-8 py-5 flex items-center justify-between border-b" style={{ background: "rgba(10, 10, 10, 0.6)", borderColor: "rgba(255, 122, 0, 0.2)" }}>
+            <div className="shrink-0 sticky top-0 z-20 px-8 py-5 flex items-center justify-between border-b border-[var(--border)] bg-slate-50">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl flex items-center justify-center transition-all" style={{ border: "1px solid rgba(255, 122, 0, 0.4)", background: "rgba(255, 122, 0, 0.05)", boxShadow: "0 0 15px rgba(255,122,0,0.15)" }}>
-                  {activeItem.sourceType === "DIGITAL_DOC" ? <FileCode className="w-6 h-6 text-[#FF7A00]" /> : <ImageIcon className="w-6 h-6 text-[#FF7A00]" />}
+                <div className="p-3 rounded-xl flex items-center justify-center bg-blue-50 border border-blue-200 text-[var(--blue)]">
+                  {activeItem.sourceType === "DIGITAL_DOC" ? <FileCode className="w-6 h-6" /> : <ImageIcon className="w-6 h-6" />}
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-[#F5F5F5] font-mono flex items-center gap-3">
+                  <h3 className="text-lg font-bold text-[var(--navy)] tracking-tight flex items-center gap-3">
                     {activeItem.title}
-                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold transition-all uppercase tracking-wider" style={{ background: "rgba(255, 122, 0, 0.1)", border: "1px solid rgba(255, 122, 0, 0.5)", color: "#FF7A00", boxShadow: "0 0 10px rgba(255, 122, 0, 0.2)" }}>
+                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-[var(--blue)] border border-blue-200">
                       {activeItem.sourceType === "DIGITAL_DOC" ? `DIGITAL ${activeItem.fileType || "PDF"}` : "HANDWRITTEN OCR"}
                     </span>
                   </h3>
-                  <p className="text-xs text-[#8A8A8A] font-mono mt-1 tracking-wide">ID: {activeItem.id}</p>
+                  <p className="text-xs text-[var(--text-muted)] font-mono mt-0.5">ID: {activeItem.id}</p>
                 </div>
               </div>
               <button
                 onClick={() => setActiveItem(null)}
-                className="p-2 rounded-full transition-all duration-200 group flex items-center justify-center cursor-pointer"
-                style={{ border: "1px solid rgba(255, 122, 0, 0.3)", background: "transparent" }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'scale(1.05)';
-                  e.currentTarget.style.boxShadow = '0 0 15px rgba(255,122,0,0.4)';
-                  e.currentTarget.style.borderColor = 'rgba(255, 122, 0, 0.8)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'scale(1)';
-                  e.currentTarget.style.boxShadow = 'none';
-                  e.currentTarget.style.borderColor = 'rgba(255, 122, 0, 0.3)';
-                }}
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
               >
-                <X className="w-6 h-6 text-[#F5F5F5] group-hover:text-[#FF7A00] transition-colors" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body - Grid with independently scrolling columns */}
             <div className="flex-1 min-h-0 p-8 flex flex-col">
               {itemDetailLoading ? (
-                <div className="py-20 flex-1 flex flex-col items-center justify-center text-center text-[#8A8A8A] space-y-3 font-mono">
-                  <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[#FF7A00]" />
-                  <p className="text-sm">Loading document details & verified evidence...</p>
+                <div className="py-20 flex-1 flex flex-col items-center justify-center text-center text-[var(--text-muted)] space-y-3 font-mono">
+                  <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--blue)]" />
+                  <p className="text-sm">Loading document details &amp; verified evidence...</p>
                 </div>
               ) : activeItem.sourceType === "DIGITAL_DOC" && digitalDocDetails ? (
                 /* Digital Document Content */
-                <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-[26px] h-full">
+                <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-6 h-full">
                   {/* Left Column: PDF Preview */}
-                  <div className="flex flex-col h-full min-h-0 overflow-hidden" style={{ background: "rgba(12,12,12,0.7)", border: "1px solid rgba(255,122,0,0.25)", borderRadius: "16px", boxShadow: "inset 0 0 25px rgba(255,122,0,0.03)" }}>
-                    <div className="px-5 py-3 border-b flex items-center gap-3 shrink-0" style={{ borderColor: "rgba(255,122,0,0.15)" }}>
-                      <ScanText className="w-5 h-5 text-[#FF7A00]" />
-                      <h4 className="text-[13px] font-bold text-[#F5F5F5] uppercase tracking-wider font-mono">DOCUMENT PREVIEW</h4>
+                  <div className="flex flex-col h-full min-h-0 overflow-hidden bg-white border border-[var(--border)] rounded-xl shadow-sm">
+                    <div className="px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-2)] flex items-center gap-3 shrink-0">
+                      <ScanText className="w-5 h-5 text-[var(--blue)]" />
+                      <h4 className="text-[13px] font-bold text-[var(--navy)] uppercase tracking-wider font-mono">DOCUMENT PREVIEW</h4>
                     </div>
                     
                     <div className="flex-1 min-h-0 relative p-4 flex flex-col">
-                      <div className="flex-1 min-h-0 bg-[#0A0A0A] rounded-xl overflow-hidden border" style={{ borderColor: "rgba(255,122,0,0.15)" }}>
+                      <div className="flex-1 min-h-0 bg-slate-100 rounded-xl overflow-hidden border border-[var(--border)]">
                         {activeItem.filename?.toLowerCase().match(/\.(png|jpe?g|gif|webp)$/i) || ["PNG", "JPEG", "JPG", "GIF"].includes((digitalDocDetails.document.document_type || digitalDocDetails.document.doc_type || "").toUpperCase()) ? (
                           <div className="w-full h-full flex items-center justify-center p-2">
                             <img 
@@ -1308,92 +1063,84 @@ export const DocumentsPage: React.FC = () => {
                   </div>
 
                   {/* Right Column: Details & Events */}
-                  <div className="flex flex-col space-y-[22px] overflow-y-auto min-h-0 h-full pr-2 custom-scrollbar">
+                  <div className="flex flex-col space-y-5 overflow-y-auto min-h-0 h-full pr-2 custom-scrollbar">
                     
-                    <div className="p-5 shrink-0 transition-all hover:border-[#FF7A00]/40" style={{ background: "rgba(15,15,15,0.65)", border: "1px solid rgba(255,122,0,0.2)", borderRadius: "16px", backdropFilter: "blur(16px)" }}>
-                      <h4 className="text-[13px] font-bold text-[#FF7A00] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
-                        <Info className="w-4 h-4" /> Document Information
+                    <div className="p-5 bg-white border border-[var(--border)] rounded-xl shadow-sm shrink-0">
+                      <h4 className="text-[13px] font-bold text-[var(--navy)] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
+                        <Info className="w-4 h-4 text-[var(--blue)]" /> Document Information
                       </h4>
-                      <div className="grid grid-cols-2 gap-y-5 gap-x-4 text-xs font-mono">
+                      <div className="grid grid-cols-2 gap-y-4 gap-x-4 text-xs font-mono">
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">ID:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.id}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">ID:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.id}</span>
                         </div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">TYPE:</span>
-                          <span className="text-[#F5F5F5] uppercase break-words">{digitalDocDetails.document.document_type || digitalDocDetails.document.doc_type || "PDF"}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">TYPE:</span>
+                          <span className="text-[var(--navy)] font-semibold uppercase break-words">{digitalDocDetails.document.document_type || digitalDocDetails.document.doc_type || "PDF"}</span>
                         </div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">STATUS:</span>
-                          <span className="text-[#10B981] font-bold flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-[#10B981] shadow-[0_0_5px_#10B981]"></div> VERIFIED</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">STATUS:</span>
+                          <span className="text-emerald-700 font-bold flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> VERIFIED</span>
                         </div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">EVENTS COUNT:</span>
-                          <span className="text-[#FF7A00] font-bold">{digitalDocDetails.extracted_events?.length || 0}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">EVENTS COUNT:</span>
+                          <span className="text-[var(--blue)] font-bold">{digitalDocDetails.extracted_events?.length || 0}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-5 shrink-0 transition-all hover:border-[#FF7A00]/40" style={{ background: "rgba(15,15,15,0.65)", border: "1px solid rgba(255,122,0,0.2)", borderRadius: "16px", backdropFilter: "blur(16px)" }}>
-                      <h4 className="text-[13px] font-bold text-[#FF7A00] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
-                        <FileText className="w-4 h-4" /> Imported Details
+                    <div className="p-5 bg-white border border-[var(--border)] rounded-xl shadow-sm shrink-0">
+                      <h4 className="text-[13px] font-bold text-[var(--navy)] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
+                        <FileText className="w-4 h-4 text-[var(--blue)]" /> Imported Details
                       </h4>
-                      <div className="grid grid-cols-2 gap-y-5 gap-x-4 text-xs font-mono">
+                      <div className="grid grid-cols-2 gap-y-4 gap-x-4 text-xs font-mono">
                         <div className="col-span-2">
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">FILE NAME:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.filename}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">FILE NAME:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.filename}</span>
                         </div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">WELL ID:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.source_metadata?.well_id || activeItem.wellId || "N/A"}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">WELL ID:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.source_metadata?.well_id || activeItem.wellId || "N/A"}</span>
                         </div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">DEPTH:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.source_metadata?.depth || "N/A"}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">DEPTH:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.source_metadata?.depth || "N/A"}</span>
                         </div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">WATER DEPTH:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.source_metadata?.water_depth || "N/A"}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">WATER DEPTH:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.source_metadata?.water_depth || "N/A"}</span>
                         </div>
                         <div className="col-span-2">
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">REPORT PERIOD:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.source_metadata?.report_period || "N/A"}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">REPORT PERIOD:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.source_metadata?.report_period || "N/A"}</span>
                         </div>
                         <div className="col-span-2">
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">ABNORMAL REMARKS:</span>
-                          <span className="text-[#F5F5F5] break-words">{digitalDocDetails.document.source_metadata?.abnormal_remarks || "Stable"}</span>
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">ABNORMAL REMARKS:</span>
+                          <span className="text-[var(--navy)] font-semibold break-words">{digitalDocDetails.document.source_metadata?.abnormal_remarks || "Stable"}</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Extracted Events Section */}
                     <details className="w-full shrink-0 group [&_summary::-webkit-details-marker]:hidden mb-4">
-                      <summary className="w-full flex items-center justify-between p-4 cursor-pointer transition-all duration-200 list-none" style={{ background: "rgba(20,20,20,0.65)", border: "1px solid rgba(255,122,0,0.3)", borderRadius: "12px" }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = 'rgba(255,122,0,0.8)';
-                          e.currentTarget.style.backgroundColor = 'rgba(255,122,0,0.05)';
-                          e.currentTarget.style.boxShadow = '0 0 18px rgba(255,122,0,0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = 'rgba(255,122,0,0.3)';
-                          e.currentTarget.style.backgroundColor = 'rgba(20,20,20,0.65)';
-                          e.currentTarget.style.boxShadow = 'none';
-                        }}
-                      >
-                        <span className="text-[13px] font-bold text-[#FF7A00] font-mono tracking-wider">EXTRACTED EVENTS & OPERATIONAL EPISODES ({digitalDocDetails.extracted_events?.length || 0})</span>
-                        <ChevronRight className="w-5 h-5 text-[#FF7A00] group-open:rotate-90 transition-transform" />
+                      <summary className="w-full flex items-center justify-between p-4 cursor-pointer bg-slate-50 border border-[var(--border)] rounded-xl hover:bg-slate-100 transition-colors list-none">
+                        <span className="text-[13px] font-bold text-[var(--navy)] font-mono tracking-wider flex items-center gap-2">
+                          <Layers className="w-4 h-4 text-[var(--blue)]" />
+                          EXTRACTED EVENTS &amp; OPERATIONAL EPISODES ({digitalDocDetails.extracted_events?.length || 0})
+                        </span>
+                        <ChevronRight className="w-5 h-5 text-[var(--blue)] group-open:rotate-90 transition-transform" />
                       </summary>
-                      <div className="p-4 mt-3 space-y-3 border border-[#FF7A00]/20 rounded-xl bg-[#080808]/80">
+                      <div className="p-4 mt-3 space-y-3 border border-[var(--border)] rounded-xl bg-white">
                         {digitalDocDetails.extracted_events?.length > 0 ? digitalDocDetails.extracted_events.map((ev: any, evIdx: number) => (
-                          <div key={`${ev.id || 'ev'}-${evIdx}`} className="p-3 border border-[#FF7A00]/10 rounded-lg space-y-1.5" style={{ background: "rgba(15,15,15,0.8)" }}>
+                          <div key={`${ev.id || 'ev'}-${evIdx}`} className="p-3 border border-[var(--border)] rounded-lg bg-[var(--surface-2)] space-y-1.5">
                             <div className="flex items-center justify-between text-xs font-mono">
-                              <span className="font-bold text-[#FF8A00]">{ev.event_type || "Drilling Event"}</span>
-                              <span className="text-[#8A8A8A]">MD: {ev.onset_md ? `${ev.onset_md}m` : "N/A"}</span>
+                              <span className="font-bold text-[var(--blue)]">{ev.event_type || "Drilling Event"}</span>
+                              <span className="text-[var(--text-muted)]">MD: {ev.onset_md ? `${ev.onset_md}m` : "N/A"}</span>
                             </div>
-                            <p className="text-xs text-[#F5F5F5] font-mono leading-relaxed">{ev.summary || ev.raw_text}</p>
+                            <p className="text-xs text-[var(--text)] font-mono leading-relaxed">{ev.summary || ev.raw_text}</p>
                           </div>
                         )) : (
-                          <p className="text-xs text-[#8A8A8A] font-mono">No events extracted.</p>
+                          <p className="text-xs text-[var(--text-muted)] font-mono">No events extracted.</p>
                         )}
                       </div>
                     </details>
@@ -1402,16 +1149,16 @@ export const DocumentsPage: React.FC = () => {
                 </div>
               ) : noteDetails ? (
                 /* Handwritten OCR Note Review & Edit */
-                <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-[26px] h-full">
+                <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-6 h-full">
                   {/* Left Column: Image Preview and Transcription */}
                   <div className="flex flex-col h-full min-h-0 overflow-hidden gap-5">
-                    <div className="flex-1 min-h-0 flex flex-col" style={{ background: "rgba(12,12,12,0.7)", border: "1px solid rgba(255,122,0,0.25)", borderRadius: "16px", boxShadow: "inset 0 0 25px rgba(255,122,0,0.03)" }}>
-                      <div className="px-5 py-3 border-b flex items-center gap-3 shrink-0" style={{ borderColor: "rgba(255,122,0,0.15)" }}>
-                        <ScanText className="w-5 h-5 text-[#FF7A00]" />
-                        <h4 className="text-[13px] font-bold text-[#F5F5F5] uppercase tracking-wider font-mono">SCANNED NOTE IMAGE</h4>
+                    <div className="flex-1 min-h-0 flex flex-col bg-white border border-[var(--border)] rounded-xl shadow-sm">
+                      <div className="px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-2)] flex items-center gap-3 shrink-0">
+                        <ScanText className="w-5 h-5 text-[var(--blue)]" />
+                        <h4 className="text-[13px] font-bold text-[var(--navy)] uppercase tracking-wider font-mono">SCANNED NOTE IMAGE</h4>
                       </div>
                       <div className="flex-1 min-h-0 relative p-4 flex flex-col">
-                        <div className="w-full flex-1 min-h-0 rounded-xl flex items-center justify-center overflow-hidden border bg-[#0A0A0A]" style={{ borderColor: "rgba(255,122,0,0.1)" }}>
+                        <div className="w-full flex-1 min-h-0 rounded-xl flex items-center justify-center overflow-hidden border border-[var(--border)] bg-slate-100">
                           <img
                             src={noteImageBlobUrl || `${API_BASE_URL}/api/v1/notes/images/${encodeURIComponent(
                               (noteDetails.metadata?.storage as any)?.stored_filename ||
@@ -1435,13 +1182,13 @@ export const DocumentsPage: React.FC = () => {
                     </div>
                     
                     {/* Transcribed Text */}
-                    <div className="h-1/3 min-h-[150px] flex flex-col shrink-0" style={{ background: "rgba(12,12,12,0.7)", border: "1px solid rgba(255,122,0,0.25)", borderRadius: "16px", boxShadow: "inset 0 0 25px rgba(255,122,0,0.03)" }}>
-                      <div className="px-5 py-3 border-b flex items-center gap-3 shrink-0" style={{ borderColor: "rgba(255,122,0,0.15)" }}>
-                        <FileText className="w-5 h-5 text-[#FF7A00]" />
-                        <h4 className="text-[13px] font-bold text-[#F5F5F5] uppercase tracking-wider font-mono">TRANSCRIBED TEXT</h4>
+                    <div className="h-1/3 min-h-[150px] flex flex-col shrink-0 bg-white border border-[var(--border)] rounded-xl shadow-sm">
+                      <div className="px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-2)] flex items-center gap-3 shrink-0">
+                        <FileText className="w-5 h-5 text-[var(--blue)]" />
+                        <h4 className="text-[13px] font-bold text-[var(--navy)] uppercase tracking-wider font-mono">TRANSCRIBED TEXT</h4>
                       </div>
                       <div className="p-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
-                        <p className="text-xs text-[#F5F5F5] whitespace-pre-wrap font-mono leading-relaxed bg-[#0A0A0A] p-3 rounded border border-[#FF7A00]/10">
+                        <p className="text-xs text-[var(--text)] whitespace-pre-wrap font-mono leading-relaxed bg-[var(--surface-2)] p-3 rounded-lg border border-[var(--border)]">
                           {noteDetails.verified_text || noteDetails.raw_ocr_text || "No transcription available."}
                         </p>
                       </div>
@@ -1449,62 +1196,60 @@ export const DocumentsPage: React.FC = () => {
                   </div>
 
                   {/* Right Column: Details */}
-                  <div className="flex flex-col space-y-[22px] overflow-y-auto min-h-0 h-full pr-2 custom-scrollbar">
+                  <div className="flex flex-col space-y-5 overflow-y-auto min-h-0 h-full pr-2 custom-scrollbar">
                     {/* Note Information */}
-                    <div className="p-5 shrink-0 transition-all hover:border-[#FF7A00]/40" style={{ background: "rgba(15,15,15,0.65)", border: "1px solid rgba(255,122,0,0.2)", borderRadius: "16px", backdropFilter: "blur(16px)" }}>
-                      <h4 className="text-[13px] font-bold text-[#FF7A00] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
-                        <Info className="w-4 h-4" /> Note Information
+                    <div className="p-5 bg-white border border-[var(--border)] rounded-xl shadow-sm shrink-0">
+                      <h4 className="text-[13px] font-bold text-[var(--navy)] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
+                        <Info className="w-4 h-4 text-[var(--blue)]" /> Note Information
                       </h4>
-                      <div className="grid grid-cols-2 gap-y-5 gap-x-4 text-xs font-mono">
-                        <div><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">ID:</span><span className="text-[#F5F5F5] break-words">{noteDetails.id}</span></div>
-                        <div><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">SOURCE:</span><span className="text-[#F5F5F5] uppercase break-words">HANDWRITTEN OCR</span></div>
+                      <div className="grid grid-cols-2 gap-y-4 gap-x-4 text-xs font-mono">
+                        <div><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">ID:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.id}</span></div>
+                        <div><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">SOURCE:</span><span className="text-[var(--navy)] font-semibold uppercase break-words">HANDWRITTEN OCR</span></div>
                         <div>
-                          <span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">STATUS:</span>
-                          <span className={noteDetails.verification_status === "VERIFIED" ? "text-[#10B981] font-bold flex items-center gap-1.5" : noteDetails.verification_status === "REJECTED" ? "text-[#EF4444] font-bold" : "text-[#F59E0B] font-bold"}>
-                            {noteDetails.verification_status === "VERIFIED" && <div className="w-1.5 h-1.5 rounded-full bg-[#10B981] shadow-[0_0_5px_#10B981]"></div>}
+                          <span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">STATUS:</span>
+                          <span className={noteDetails.verification_status === "VERIFIED" ? "text-emerald-700 font-bold flex items-center gap-1.5" : noteDetails.verification_status === "REJECTED" ? "text-red-700 font-bold" : "text-amber-700 font-bold"}>
+                            {noteDetails.verification_status === "VERIFIED" && <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>}
                             {noteDetails.verification_status === "VERIFIED" ? "VERIFIED" : noteDetails.verification_status === "REJECTED" ? "REJECTED" : "YET TO BE VERIFIED"}
                           </span>
                         </div>
-                        <div><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">CONFIDENCE:</span><span className="text-[#F5F5F5]">{noteDetails.confidence ? `${(noteDetails.confidence * 100).toFixed(1)}%` : "HIGH"}</span></div>
+                        <div><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">CONFIDENCE:</span><span className="text-[var(--navy)] font-semibold">{noteDetails.confidence ? `${(noteDetails.confidence * 100).toFixed(1)}%` : "HIGH"}</span></div>
                       </div>
                     </div>
 
                     {/* Imported Note Details */}
-                    <div className="p-5 shrink-0 transition-all hover:border-[#FF7A00]/40" style={{ background: "rgba(15,15,15,0.65)", border: "1px solid rgba(255,122,0,0.2)", borderRadius: "16px", backdropFilter: "blur(16px)" }}>
-                      <h4 className="text-[13px] font-bold text-[#FF7A00] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
-                        <FileText className="w-4 h-4" /> Imported Details
+                    <div className="p-5 bg-white border border-[var(--border)] rounded-xl shadow-sm shrink-0">
+                      <h4 className="text-[13px] font-bold text-[var(--navy)] flex items-center gap-2 uppercase tracking-wider mb-4 font-mono">
+                        <FileText className="w-4 h-4 text-[var(--blue)]" /> Imported Details
                       </h4>
-                      <div className="grid grid-cols-2 gap-y-5 gap-x-4 text-xs font-mono">
-                        <div className="col-span-2"><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">FILE NAME:</span><span className="text-[#F5F5F5] break-words">{noteDetails.title || noteDetails.metadata?.storage?.filename || activeItem.filename}</span></div>
-                        <div><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">WELL ID:</span><span className="text-[#F5F5F5] break-words">{noteDetails.structured_data?.well_id || noteDetails.well_id || "N/A"}</span></div>
-                        <div><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">DEPTH:</span><span className="text-[#F5F5F5] break-words">{noteDetails.structured_data?.depth || "N/A"}</span></div>
-                        <div><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">WATER DEPTH:</span><span className="text-[#F5F5F5] break-words">{noteDetails.structured_data?.water_depth || "N/A"}</span></div>
-                        <div className="col-span-2"><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">REPORT PERIOD:</span><span className="text-[#F5F5F5] break-words">{noteDetails.structured_data?.report_period || "N/A"}</span></div>
-                        <div className="col-span-2"><span className="text-[#8A8A8A] block text-[10px] uppercase tracking-wider mb-1">ABNORMAL REMARKS:</span><span className="text-[#F5F5F5] break-words">{noteDetails.structured_data?.abnormal_remarks || "Stable"}</span></div>
+                      <div className="grid grid-cols-2 gap-y-4 gap-x-4 text-xs font-mono">
+                        <div className="col-span-2"><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">FILE NAME:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.title || noteDetails.metadata?.storage?.filename || activeItem.filename}</span></div>
+                        <div><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">WELL ID:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.structured_data?.well_id || noteDetails.well_id || "N/A"}</span></div>
+                        <div><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">DEPTH:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.structured_data?.depth || "N/A"}</span></div>
+                        <div><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">WATER DEPTH:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.structured_data?.water_depth || "N/A"}</span></div>
+                        <div className="col-span-2"><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">REPORT PERIOD:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.structured_data?.report_period || "N/A"}</span></div>
+                        <div className="col-span-2"><span className="text-[var(--text-muted)] block text-[10px] uppercase tracking-wider mb-1">ABNORMAL REMARKS:</span><span className="text-[var(--navy)] font-semibold break-words">{noteDetails.structured_data?.abnormal_remarks || "Stable"}</span></div>
                       </div>
                     </div>
 
                     {/* Human Verification & Editing Action */}
-                    <div className="p-5 shrink-0" style={{ background: "rgba(15,15,15,0.65)", border: "1px solid rgba(255,122,0,0.2)", borderRadius: "16px" }}>
-                      <div className="flex items-center justify-between mb-4">
-                        <h4 className="text-[13px] font-bold text-[#FF7A00] uppercase tracking-wider font-mono">Human Verification & Edit</h4>
-                        <span className="text-[10px] text-[#8A8A8A] font-mono">Edit to promote to Ground Truth</span>
+                    <div className="p-5 bg-white border border-[var(--border)] rounded-xl shadow-sm shrink-0">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-[13px] font-bold text-[var(--navy)] uppercase tracking-wider font-mono">Human Verification &amp; Edit</h4>
+                        <span className="text-[10px] text-[var(--text-muted)] font-mono">Edit to promote to Ground Truth</span>
                       </div>
                       <textarea
                         rows={4}
                         value={editableVerifiedText}
                         onChange={(e) => setEditableVerifiedText(e.target.value)}
                         placeholder="Edit or correct OCR transcribed text..."
-                        className="w-full bg-[#0A0A0A] border rounded-xl p-3 text-xs text-[#F5F5F5] font-mono focus:outline-none focus:border-[#FF7A00] transition-colors resize-none"
-                        style={{ borderColor: "rgba(255,122,0,0.2)" }}
+                        className="w-full bg-white border border-[var(--border)] rounded-xl p-3 text-xs text-[var(--text)] font-mono focus:outline-none focus:border-[var(--blue)] transition-colors resize-none shadow-sm"
                       />
                       <div className="flex items-center justify-end gap-3 pt-3">
                         {noteDetails.verification_status !== "REJECTED" && (
                           <button
                             onClick={handleRejectNote}
                             disabled={verifyingAction}
-                            className="px-4 py-2 text-xs font-bold font-mono uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 disabled:opacity-50"
-                            style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.4)", color: "#EF4444" }}
+                            className="px-4 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-lg transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                           >
                             <X className="w-4 h-4" /> REJECT OCR
                           </button>
@@ -1512,10 +1257,7 @@ export const DocumentsPage: React.FC = () => {
                         <button
                           onClick={handleVerifyNote}
                           disabled={verifyingAction}
-                          className="px-4 py-2 text-xs font-bold font-mono uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 disabled:opacity-50"
-                          style={{ background: "rgba(255, 122, 0, 0.15)", border: "1px solid rgba(255, 122, 0, 0.6)", color: "#FF7A00", boxShadow: "0 0 15px rgba(255,122,0,0.15)" }}
-                          onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 0 20px rgba(255,122,0,0.3)'}
-                          onMouseLeave={(e) => e.currentTarget.style.boxShadow = '0 0 15px rgba(255,122,0,0.15)'}
+                          className="px-4 py-2 text-xs font-bold text-white bg-[var(--blue)] hover:bg-[#165bc6] rounded-lg transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm"
                         >
                           <ShieldCheck className="w-4 h-4" /> VERIFY AS TRUTH
                         </button>
@@ -1531,22 +1273,22 @@ export const DocumentsPage: React.FC = () => {
 
       {/* ── CHATBOT SLIDING DRAWER ── */}
       {showChatDrawer && (
-        <div className="fixed inset-0 top-[70px] z-[100] bg-black/70 backdrop-blur-sm flex justify-end">
-          <div className="bg-slate-900 border-l border-slate-800 w-full max-w-xl h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+        <div className="fixed inset-0 top-[70px] z-[100] bg-black/40 backdrop-blur-sm flex justify-end">
+          <div className="bg-white border-l border-[var(--border)] w-full max-w-xl h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
             {/* Drawer Header with Title and Clear/Exit Actions */}
-            <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+            <div className="p-4 border-b border-[var(--border)] flex items-center justify-between bg-slate-50">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-cyan-950/80 border border-cyan-500/40 rounded-xl text-cyan-400 shadow-sm">
+                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[var(--blue)] shadow-sm">
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-[var(--navy)] flex items-center gap-2">
                     AI Technical Assistant
-                    <span className="px-2 py-0.5 rounded text-[9px] bg-cyan-950 text-cyan-400 border border-cyan-500/30">
+                    <span className="px-2 py-0.5 rounded text-[9px] bg-blue-50 text-[var(--blue)] border border-blue-200 font-bold">
                       RAG Active
                     </span>
                   </h3>
-                  <p className="text-[10px] text-slate-400">Grounded exclusively on your verified documents & notes</p>
+                  <p className="text-[10px] text-[var(--text-muted)]">Grounded exclusively on your verified documents &amp; notes</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1561,34 +1303,34 @@ export const DocumentsPage: React.FC = () => {
                       },
                     ]);
                   }}
-                  className="px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:text-white bg-slate-800/90 hover:bg-slate-700 rounded-lg border border-slate-700 transition"
+                  className="px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-muted)] hover:text-[var(--navy)] bg-white hover:bg-slate-100 rounded-lg border border-[var(--border)] transition cursor-pointer shadow-sm"
                   title="Clear conversation history"
                 >
                   Clear Chat
                 </button>
                 <button
                   onClick={() => setShowChatDrawer(false)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white bg-rose-950/70 hover:bg-rose-900/90 border border-rose-700/50 rounded-xl transition shadow-sm"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition cursor-pointer shadow-sm"
                   title="Exit Chat"
                 >
-                  <X className="w-4 h-4 text-rose-400" />
+                  <X className="w-4 h-4 text-red-600" />
                   <span>EXIT</span>
                 </button>
               </div>
             </div>
 
             {/* Quick Prompt Pills */}
-            <div className="p-3 bg-slate-950/40 border-b border-slate-800/80 flex items-center gap-2 overflow-x-auto text-[11px]">
-              <span className="text-slate-500 font-bold shrink-0">Try:</span>
+            <div className="p-3 bg-[var(--surface-2)] border-b border-[var(--border)] flex items-center gap-2 overflow-x-auto text-[11px]">
+              <span className="text-[var(--text-muted)] font-bold shrink-0">Try:</span>
               <button
                 onClick={() => setChatInput("Summarize the most recent daily drilling reports and equipment logs.")}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 shrink-0 border border-slate-700 transition"
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-[var(--text-muted)] hover:text-[var(--blue)] shrink-0 border border-[var(--border)] transition cursor-pointer shadow-sm"
               >
                 Summarize recent reports
               </button>
               <button
                 onClick={() => setChatInput("Were any high torque, pressure anomalies, or equipment warnings logged?")}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 shrink-0 border border-slate-700 transition"
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-[var(--text-muted)] hover:text-[var(--blue)] shrink-0 border border-[var(--border)] transition cursor-pointer shadow-sm"
               >
                 Check equipment anomalies
               </button>
@@ -1604,28 +1346,28 @@ export const DocumentsPage: React.FC = () => {
                   <div
                     className={`max-w-[88%] rounded-2xl p-3.5 text-xs leading-relaxed ${
                       msg.sender === "user"
-                        ? "bg-blue-600 text-white rounded-br-none shadow-md shadow-blue-600/20"
-                        : "bg-slate-950 border border-slate-800 text-slate-200 rounded-bl-none shadow-md"
+                        ? "bg-[var(--blue)] text-white rounded-br-none shadow-sm"
+                        : "bg-white border border-[var(--border)] text-[var(--text)] rounded-bl-none shadow-sm"
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{msg.text}</p>
 
                     {/* Source Citations */}
                     {msg.sources && msg.sources.length > 0 && (
-                      <div className="mt-3 pt-2.5 border-t border-slate-800/80 space-y-1.5">
-                        <span className="text-[10px] font-bold text-cyan-400 block uppercase tracking-wider">
+                      <div className="mt-3 pt-2.5 border-t border-[var(--border)] space-y-1.5">
+                        <span className="text-[10px] font-bold text-[var(--blue)] block uppercase tracking-wider">
                           Referenced Sources ({msg.sources.length}):
                         </span>
                         {msg.sources.map((src, idx) => (
                           <div
                             key={idx}
-                            className="text-[10px] bg-slate-900/80 border border-slate-800 rounded-lg p-2 text-slate-300 flex items-start gap-1.5"
+                            className="text-[10px] bg-slate-50 border border-[var(--border)] rounded-lg p-2 text-[var(--text-muted)] flex items-start gap-1.5"
                           >
-                            <span className="text-cyan-400 font-bold">[{idx + 1}]</span>
+                            <span className="text-[var(--blue)] font-bold">[{idx + 1}]</span>
                             <div className="flex-1">
-                              <strong className="text-white">{src.title}</strong> — {src.section}
+                              <strong className="text-[var(--navy)]">{src.title}</strong> — {src.section}
                               {src.verified_at && (
-                                <span className="text-slate-500 block text-[9px]">Verified: {new Date(src.verified_at).toLocaleDateString()}</span>
+                                <span className="text-[var(--text-muted)] block text-[9px]">Verified: {new Date(src.verified_at).toLocaleDateString()}</span>
                               )}
                             </div>
                           </div>
@@ -1633,32 +1375,32 @@ export const DocumentsPage: React.FC = () => {
                       </div>
                     )}
                   </div>
-                  <span className="text-[9px] text-slate-500 mt-1 px-1">{msg.timestamp}</span>
+                  <span className="text-[9px] text-[var(--text-muted)] mt-1 px-1">{msg.timestamp}</span>
                 </div>
               ))}
 
               {chatLoading && (
-                <div className="flex items-center gap-2 p-3 bg-slate-950 border border-slate-800 rounded-2xl rounded-bl-none text-xs text-cyan-400 max-w-[75%] animate-pulse">
-                  <Sparkles className="w-4 h-4 animate-spin" />
+                <div className="flex items-center gap-2 p-3 bg-white border border-[var(--border)] rounded-2xl rounded-bl-none text-xs text-[var(--blue)] max-w-[75%] animate-pulse shadow-sm">
+                  <Sparkles className="w-4 h-4 animate-spin text-[var(--blue)]" />
                   <span>AI assistant is querying verified knowledge index...</span>
                 </div>
               )}
             </div>
 
             {/* Chat Input Bar */}
-            <form onSubmit={handleChatSubmit} className="p-3.5 border-t border-slate-800 bg-slate-950/80">
+            <form onSubmit={handleChatSubmit} className="p-3.5 border-t border-[var(--border)] bg-white">
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Ask a technical question based on your documents..."
-                  className="flex-1 bg-slate-900 border border-slate-800 focus:border-cyan-500 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  className="flex-1 bg-slate-50 border border-[var(--border)] focus:border-[var(--blue)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--text)] placeholder:text-[var(--text-faint)] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!chatInput.trim() || chatLoading}
-                  className="p-2.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-xl transition shadow-md shadow-cyan-600/20"
+                  className="p-2.5 bg-[var(--blue)] hover:bg-[#165bc6] disabled:opacity-50 text-white rounded-xl transition shadow-sm cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -1668,8 +1410,8 @@ export const DocumentsPage: React.FC = () => {
         </div>
       )}
     </div>
-    </>
-  );
+  </div>
+);
 };
 
 export default DocumentsPage;

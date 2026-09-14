@@ -14,14 +14,13 @@ export const NoteStatusBadge: React.FC<Props> = ({
   size = "md",
 }) => {
   const isSm = size === "sm";
-  const commonClasses = `inline-flex items-center gap-1.5 font-[700] rounded-[6px] tracking-wide transition-all ${isSm ? "px-[8px] py-[4px] text-[10px]" : "px-[10px] py-[6px] text-[11px]"}`;
+  const commonClasses = `inline-flex items-center gap-1.5 font-bold rounded-md tracking-wide transition-all ${
+    isSm ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+  }`;
 
   if (ocrStatus === "PROCESSING") {
     return (
-      <span 
-        className={`${commonClasses} animate-pulse`}
-        style={{ background: "rgba(59, 130, 246, 0.15)", border: "1px solid rgba(59, 130, 246, 0.4)", color: "#60A5FA", boxShadow: "0 0 10px rgba(59, 130, 246, 0.15)" }}
-      >
+      <span className={`${commonClasses} bg-blue-50 text-blue-700 border border-blue-200 animate-pulse`}>
         <Loader2 className={`${isSm ? "w-3 h-3" : "w-3.5 h-3.5"} animate-spin`} />
         OCR Processing
       </span>
@@ -30,10 +29,7 @@ export const NoteStatusBadge: React.FC<Props> = ({
 
   if (ocrStatus === "FAILED") {
     return (
-      <span 
-        className={commonClasses}
-        style={{ background: "rgba(225, 29, 72, 0.15)", border: "1px solid rgba(225, 29, 72, 0.4)", color: "#FB7185", boxShadow: "0 0 10px rgba(225, 29, 72, 0.15)" }}
-      >
+      <span className={`${commonClasses} bg-red-50 text-red-700 border border-red-200`}>
         <AlertCircle className={isSm ? "w-3 h-3" : "w-3.5 h-3.5"} />
         OCR Failed
       </span>
@@ -42,10 +38,7 @@ export const NoteStatusBadge: React.FC<Props> = ({
 
   if (verificationStatus === "VERIFIED") {
     return (
-      <span 
-        className={commonClasses}
-        style={{ background: "rgba(16, 185, 129, 0.15)", border: "1px solid rgba(16, 185, 129, 0.4)", color: "#34D399", boxShadow: "0 0 10px rgba(16, 185, 129, 0.15)" }}
-      >
+      <span className={`${commonClasses} bg-emerald-50 text-emerald-700 border border-emerald-200`}>
         <CheckCircle2 className={isSm ? "w-3 h-3" : "w-3.5 h-3.5"} />
         Verified Data
       </span>
@@ -54,10 +47,7 @@ export const NoteStatusBadge: React.FC<Props> = ({
 
   if (verificationStatus === "NEEDS_REVIEW") {
     return (
-      <span 
-        className={commonClasses}
-        style={{ background: "rgba(245, 158, 11, 0.15)", border: "1px solid rgba(245, 158, 11, 0.4)", color: "#FBBF24", boxShadow: "0 0 10px rgba(245, 158, 11, 0.15)" }}
-      >
+      <span className={`${commonClasses} bg-amber-50 text-amber-700 border border-amber-200`}>
         <Clock className={isSm ? "w-3 h-3" : "w-3.5 h-3.5"} />
         Needs Review
       </span>
@@ -65,10 +55,7 @@ export const NoteStatusBadge: React.FC<Props> = ({
   }
 
   return (
-    <span 
-      className={commonClasses}
-      style={{ background: "rgba(100, 116, 139, 0.15)", border: "1px solid rgba(100, 116, 139, 0.4)", color: "#94A3B8", boxShadow: "none" }}
-    >
+    <span className={`${commonClasses} bg-slate-100 text-slate-700 border border-slate-200`}>
       <FileQuestion className={isSm ? "w-3 h-3" : "w-3.5 h-3.5"} />
       {verificationStatus || ocrStatus || "Uploaded"}
     </span>

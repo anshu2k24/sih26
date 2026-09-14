@@ -1,30 +1,122 @@
 @import "tailwindcss";
 
+/*
+ * ORIS — Drilling Intelligence Platform
+ * Design system: government / PSU industrial operations portal.
+ * White-first, restrained accents (institutional blue + oil-orange),
+ * charcoal/navy typography, subtle borders & elevation.
+ */
+
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg: #f4f6f9;          /* off-white page */
+  --surface: #ffffff;     /* cards / panels */
+  --surface-2: #f8fafc;   /* subtle inset */
+  --border: #e3e8ef;      /* hairline borders */
+  --border-strong: #cdd5e0;
+
+  /* Typography */
+  --text: #16202e;        /* near-charcoal/navy */
+  --text-muted: #5b6b7f;
+  --text-faint: #8a97a8;
+
+  /* Brand accents (used sparingly) */
+  --navy: #0f2a4a;
+  --navy-deep: #0a1f39;   /* hover panel on navy sections */
+  --graphite: #1b1f27;    /* contrasting charcoal band (stats) */
+  --graphite-deep: #12141a; /* hover panel on graphite */
+  --blue: #1d4ed8;
+  --blue-strong: #1e40af;
+  --orange: #ea580c;
+  --amber: #d6a84f;       /* muted premium accent (use sparingly) */
+
+  /* Status */
+  --ok: #15803d;
+  --warn: #b45309;
+  --crit: #b91c1c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  margin: 0;
-  padding: 0;
-  background-color: #020617;
-  color: #f8fafc;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-/* Custom Scrollbars */
+/* Utility: institutional letter-spacing for eyebrow labels */
+.tracking-eyebrow {
+  letter-spacing: 0.14em;
+}
+
+/* Refined serif for institutional headings */
+.font-serif-pro {
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+
+/* Tall condensed industrial display font for hero headlines */
+.font-headline {
+  font-family: "Barlow Condensed", "Oswald", "Inter", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+}
+
+/* Custom scrollbars (light) */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #eef1f5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 3px;
+  background: #c7d0dc;
+  border-radius: 6px;
+  border: 2px solid #eef1f5;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #aeb9c8;
 }
+
+/* Hero carousel slide transition */
+@keyframes oris-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Restrained live-status pulse */
+@keyframes oris-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.oris-pulse {
+  animation: oris-pulse 2s ease-in-out infinite;
+}
+
+/* Subtle rise on section reveal (used lightly) */
+@keyframes oris-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Center-card "pop" for the What We Do carousel */
+@keyframes oris-pop {
+  from { opacity: 0.35; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Rotating drill bit on the Live drilling visualization */
+@keyframes oris-spin { to { transform: rotate(360deg); } }
+.oris-spin { animation: oris-spin 1.4s linear infinite; transform-origin: 50% 50%; }

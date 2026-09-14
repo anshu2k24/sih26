@@ -2,6 +2,8 @@ import os
 import json
 import asyncio
 import logging
+import uuid
+import time
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
@@ -11,6 +13,7 @@ load_dotenv()
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Header, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 import sys
@@ -78,7 +81,7 @@ else:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$|^https://([a-zA-Z0-9_\-]+\.)*vercel\.app$",
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+)(:[0-9]+)?$|^https://([a-zA-Z0-9_\-]+\.)*vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -164,70 +167,152 @@ class BroadcastManager:
         if well_id in self.queues and q in self.queues[well_id]:
             self.queues[well_id].remove(q)
 
+    def broadcast_event(self, well_id: str, msg: dict):
+        queues = self.queues.get(well_id, [])
+        for q in list(queues):
+            try:
+                q.put_nowait(msg)
+            except Exception:
+                pass
+
+    def broadcast_all(self, msg: dict):
+        """Broadcasts a typed message to all connected clients across all wells."""
+        for queues in self.queues.values():
+            for q in list(queues):
+                try:
+                    q.put_nowait(msg)
+                except Exception:
+                    pass
+
     async def start(self):
         if self.running and self._task and not self._task.done():
             return
         self.running = True
+        self.triggered_hazards = set()
         self._task = asyncio.create_task(self._broadcast_loop())
 
     async def _broadcast_loop(self):
         state_mgr = get_app_state()
         last_keys = {}
+        HISTORICAL_HAZARDS = [
+            {"depth": 1420.0, "type": "STUCK_PIPE", "title": "⚠️ Stuck pipe risk (Hugin Fm)", "severity": AlertSeverity.HIGH, "message": "Historical stuck pipe incident at 1420m in offset well 15/9-F-12. Monitor torque and drag."},
+            {"depth": 2180.0, "type": "LOSS", "title": "🚨 Severe mud loss (Skagerrak)", "severity": AlertSeverity.CRITICAL, "message": "Severe mud loss documented at 2180m in offset well 15/9-F-14. Check pit volume and mud weight."},
+            {"depth": 2750.0, "type": "KICK", "title": "🚨 Gas influx / kick (Sleipner)", "severity": AlertSeverity.CRITICAL, "message": "Gas influx kick recorded at 2750m in offset well 15/9-F-4. Prepare shut-in procedures."},
+            {"depth": 3120.0, "type": "PACKOFF", "title": "🚨 Shale pack-off (Smith Bank)", "severity": AlertSeverity.CRITICAL, "message": "Shale pack-off event logged at 3120m in offset well 15/9-F-1. Reciprocate string."},
+        ]
+
         while self.running:
             try:
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(0.03)
                 for well_id, queues in list(self.queues.items()):
                     if not queues:
                         continue
                     st = state_mgr.get_well_state(well_id)
-                    current_count = st["samples_received"]
-                    current_md = st["current_md"]
+                    current_count = st.get("samples_received", 0)
+                    current_md = st.get("current_md", 0.0)
                     state_well = st.get("well_id")
-                    
+                    is_streaming = st.get("is_streaming", False)
+                    speed = st.get("speed", 50.0)
+
                     if state_well != well_id:
                         continue
-                    
-                    state_key = (current_count, current_md)
-                    if state_key != last_keys.get(well_id) and st["latest_sensor"] is not None:
-                        last_keys[well_id] = state_key
-                        ml = st["ml"]
-                        
-                        if ml.get("status") == "SUCCESS" and ml.get("risk_score") == 1.0:
-                            try:
-                                meta = state_mgr.coords_metadata.get(well_id, {})
-                                org_id = meta.get("organization_id", "00000000-0000-0000-0000-000000000001")
-                                alert = evaluate_telemetry_hazards(
-                                    sensor=st["latest_sensor"] or {},
-                                    features=ml.get("features", {}),
-                                    current_md=st["current_md"],
-                                    well_id=well_id,
-                                    organization_id=org_id
-                                )
-                                if alert:
-                                    logger.info(f"ML Anomaly Alert created: {alert.alert_id} at MD={st['current_md']:.1f}m")
-                                    for q in list(queues):
-                                        q.put_nowait({"type": "alert_created", "data": alert.to_dict()})
-                            except Exception as alert_err:
-                                logger.error(f"Error evaluating hazards: {alert_err}")
 
-                        msg_sensor = {"type": "sensor_update", "data": st["latest_sensor"]}
-                        msg_ml = {"type": "ml_update", "data": ml}
-                        msg_status = {
-                            "type": "stream_status",
-                            "data": {
-                                "status": st["stream_status"],
-                                "current_md": st["current_md"],
-                                "samples_received": current_count
+                    state_key = (current_count, current_md, is_streaming, speed)
+                    if state_key != last_keys.get(well_id):
+                        last_keys[well_id] = state_key
+
+                        # If paused: broadcast PAUSED stream_status ONLY, do NOT advance or send sensor frames
+                        if not is_streaming:
+                            msg_status = {
+                                "type": "stream_status",
+                                "data": {
+                                    "status": "PAUSED",
+                                    "is_streaming": False,
+                                    "well_id": well_id,
+                                    "current_md": current_md,
+                                    "samples_received": current_count,
+                                    "speed": speed,
+                                }
                             }
-                        }
-                        
-                        for q in list(queues):
-                            try:
-                                q.put_nowait(msg_sensor)
-                                q.put_nowait(msg_ml)
-                                q.put_nowait(msg_status)
-                            except Exception:
-                                pass
+                            for q in list(queues):
+                                try:
+                                    q.put_nowait(msg_status)
+                                except Exception:
+                                    pass
+                            continue
+
+                        # When actively streaming:
+                        if st.get("latest_sensor") is not None:
+                            # 1. Proximity hazard alerts (synced across Web & Mobile)
+                            for hz in HISTORICAL_HAZARDS:
+                                hz_key = f"{well_id}-{hz['depth']}"
+                                if abs(current_md - hz["depth"]) <= 25.0 and hz_key not in self.triggered_hazards:
+                                    self.triggered_hazards.add(hz_key)
+                                    try:
+                                        alert = global_alert_engine.create_alert(
+                                            well_id=well_id,
+                                            title=hz["title"],
+                                            description=hz["message"],
+                                            severity=hz["severity"],
+                                            source=AlertSource.HISTORICAL_PROXIMITY,
+                                            current_md=current_md,
+                                            evidence=f"Historical offset well proximity match at {hz['depth']}m",
+                                            organization_id="00000000-0000-0000-0000-000000000001",
+                                        )
+                                        logger.info(f"Hazard proximity alert triggered: {hz['title']} at MD={current_md:.1f}m")
+                                        alert_msg = {"type": "alert_created", "data": alert.to_dict()}
+                                        for q in list(queues):
+                                            try:
+                                                q.put_nowait(alert_msg)
+                                            except Exception:
+                                                pass
+                                    except Exception as ex:
+                                        logger.error(f"Error creating hazard proximity alert: {ex}")
+
+                            # 2. ML anomaly evaluation
+                            ml = st.get("ml", {})
+                            if ml.get("status") == "SUCCESS" and (ml.get("risk_score") == 1.0 or (ml.get("risk_score") is not None and ml.get("risk_score") >= 0.5)):
+                                try:
+                                    meta = state_mgr.coords_metadata.get(well_id, {})
+                                    org_id = meta.get("organization_id", "00000000-0000-0000-0000-000000000001")
+                                    alert = evaluate_telemetry_hazards(
+                                        sensor=st["latest_sensor"] or {},
+                                        features=ml.get("features", {}),
+                                        current_md=st["current_md"],
+                                        well_id=well_id,
+                                        organization_id=org_id
+                                    )
+                                    if alert:
+                                        logger.info(f"ML Anomaly Alert created: {alert.alert_id} at MD={st['current_md']:.1f}m")
+                                        for q in list(queues):
+                                            try:
+                                                q.put_nowait({"type": "alert_created", "data": alert.to_dict()})
+                                            except Exception:
+                                                pass
+                                except Exception as alert_err:
+                                    logger.error(f"Error evaluating hazards: {alert_err}")
+
+                            msg_sensor = {"type": "sensor_update", "data": st["latest_sensor"]}
+                            msg_ml = {"type": "ml_update", "data": ml}
+                            msg_status = {
+                                "type": "stream_status",
+                                "data": {
+                                    "status": "LIVE",
+                                    "is_streaming": True,
+                                    "well_id": well_id,
+                                    "current_md": st["current_md"],
+                                    "samples_received": current_count,
+                                    "speed": speed,
+                                }
+                            }
+                            
+                            for q in list(queues):
+                                try:
+                                    q.put_nowait(msg_sensor)
+                                    q.put_nowait(msg_ml)
+                                    q.put_nowait(msg_status)
+                                except Exception:
+                                    pass
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -253,6 +338,7 @@ def validate_well_id(well_id: str, state_mgr: ApplicationStateManager = Depends(
 # ============================================================
 
 @app.get("/health", tags=["System"])
+@app.get("/api/health", tags=["System"])
 def health_check():
     return {
         "status": "HEALTHY",
@@ -323,6 +409,19 @@ def start_stream_endpoint(
 ):
     """Starts or unpauses real-time sensor stream simulation."""
     res = state_mgr.send_stream_command("start", well_id=well_id, speed=speed)
+    target_well = well_id or state_mgr.stream_client.well_id or "15/9-F-15"
+    st = state_mgr.get_well_state(target_well)
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "LIVE",
+            "is_streaming": True,
+            "speed": st.get("speed", 50.0),
+            "well_id": target_well,
+            "current_md": st["current_md"],
+            "samples_received": st["samples_received"],
+        }
+    })
     return {"success": True, "message": "Stream started", **res}
 
 
@@ -332,6 +431,19 @@ def pause_stream_endpoint(
 ):
     """Pauses real-time sensor stream simulation without resetting position."""
     res = state_mgr.send_stream_command("pause")
+    target_well = state_mgr.stream_client.well_id or "15/9-F-15"
+    st = state_mgr.get_well_state(target_well)
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "PAUSED",
+            "is_streaming": False,
+            "speed": st.get("speed", 50.0),
+            "well_id": target_well,
+            "current_md": st["current_md"],
+            "samples_received": st["samples_received"],
+        }
+    })
     return {"success": True, "message": "Stream paused", **res}
 
 
@@ -341,6 +453,19 @@ def resume_stream_endpoint(
 ):
     """Resumes real-time sensor stream simulation."""
     res = state_mgr.send_stream_command("resume")
+    target_well = state_mgr.stream_client.well_id or "15/9-F-15"
+    st = state_mgr.get_well_state(target_well)
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "LIVE",
+            "is_streaming": True,
+            "speed": st.get("speed", 50.0),
+            "well_id": target_well,
+            "current_md": st["current_md"],
+            "samples_received": st["samples_received"],
+        }
+    })
     return {"success": True, "message": "Stream resumed", **res}
 
 
@@ -549,7 +674,136 @@ def acknowledge_alert(
         well_id=alt.well_id,
         organization_id=user.organization_id,
     )
+    broadcaster.broadcast_event(alt.well_id, {
+        "type": "alert_acknowledged",
+        "data": {
+            "alert_id": alert_id,
+            "worker_id": user.user_id,
+            "well_id": alt.well_id,
+        }
+    })
     return alt.to_dict()
+
+
+class SafetyAlertAckRequest(BaseModel):
+    workerId: Optional[str] = "MobileWorker"
+    alertId: Optional[str] = None
+    severity: Optional[str] = None
+    message: Optional[str] = None
+    timestamp: Optional[str] = None
+    acknowledged: Optional[bool] = True
+
+
+@app.post("/api/safety/alerts/ack", tags=["Alert Engine"])
+def log_safety_alert_ack(payload: SafetyAlertAckRequest):
+    """Logs mobile worker alert acknowledgement, records audit log, and broadcasts over WebSocket."""
+    alert_id = payload.alertId or "unknown"
+    worker_id = payload.workerId or "MobileWorker"
+
+    alt = global_alert_engine.acknowledge_alert(alert_id, worker_id, organization_id="00000000-0000-0000-0000-000000000001")
+    well_id = alt.well_id if alt else "15/9-F-15"
+
+    global_audit_service.log_event(
+        actor_id=worker_id,
+        actor_role="WORKER",
+        action="MOBILE_ALERT_ACKNOWLEDGED",
+        resource_type="ALERT",
+        resource_id=alert_id,
+        well_id=well_id,
+        organization_id="00000000-0000-0000-0000-000000000001",
+        payload={"worker_id": worker_id, "alert_id": alert_id}
+    )
+
+    queues = broadcaster.queues.get(well_id, [])
+    ack_msg = {
+        "type": "alert_acknowledged",
+        "data": {
+            "alert_id": alert_id,
+            "worker_id": worker_id,
+            "well_id": well_id,
+            "timestamp": payload.timestamp
+        }
+    }
+    for q in list(queues):
+        try:
+            q.put_nowait(ack_msg)
+        except Exception:
+            pass
+
+    return {"success": True, "alert_id": alert_id, "acknowledged_by": worker_id}
+
+
+@app.post("/api/safety/workers", tags=["Alert Engine"])
+def register_safety_worker(payload: Dict[str, Any]):
+    """Registers a mobile safety worker device session."""
+    worker_id = payload.get("workerId") or payload.get("name") or "MobileWorker"
+    global_audit_service.log_event(
+        actor_id=worker_id,
+        actor_role="WORKER",
+        action="WORKER_REGISTERED",
+        resource_type="WORKER_DEVICE",
+        resource_id=worker_id,
+        organization_id="00000000-0000-0000-0000-000000000001",
+        payload=payload
+    )
+    return {"status": "SUCCESS", "workerId": worker_id}
+
+
+# ============================================================
+# PHYSICAL BLE GATEWAY ENDPOINTS
+# ============================================================
+
+gateway_alerts_queue: List[Dict[str, Any]] = []
+
+class GatewayAlertPayload(BaseModel):
+    alert_id: str
+    type: str
+    severity: str
+    zone: str
+    message: str
+    timestamp: Optional[Any] = None
+    sequence: Optional[int] = None
+
+
+@app.post("/api/safety/gateway/alerts", tags=["BLE Gateway"])
+def enqueue_gateway_alert(payload: GatewayAlertPayload):
+    """Enqueues an authoritative alert for physical BLE gateway broadcast."""
+    alert_dict = payload.model_dump()
+    if not alert_dict.get("sequence"):
+        alert_dict["sequence"] = len(gateway_alerts_queue) + 1
+    gateway_alerts_queue.append(alert_dict)
+    if len(gateway_alerts_queue) > 100:
+        gateway_alerts_queue.pop(0)
+    return {"status": "enqueued", "alert": alert_dict}
+
+
+@app.get("/api/safety/gateway/pending", tags=["BLE Gateway"])
+def get_pending_gateway_alerts(limit: int = Query(10, ge=1, le=50)):
+    """Returns unbroadcast alerts for ESP32 / BLE gateways connected via Wi-Fi/LAN."""
+    return {"pending_count": len(gateway_alerts_queue), "alerts": gateway_alerts_queue[:limit]}
+
+
+@app.post("/api/safety/gateway/test-alert", tags=["BLE Gateway"])
+def create_hardware_test_alert(mode: str = Query("HARDWARE_TEST_NOT_PRODUCTION")):
+    """
+    Dedicated bench-test endpoint for physically validating the ESP32 -> Phone BLE alert channel.
+    Explicitly tagged 'HARDWARE TEST — NOT PRODUCTION'.
+    """
+    if mode != "HARDWARE_TEST_NOT_PRODUCTION":
+        raise HTTPException(status_code=400, detail="Must specify mode=HARDWARE_TEST_NOT_PRODUCTION")
+    test_id = f"ALT-TEST-{uuid.uuid4().hex[:6].upper()}"
+    test_alert = {
+        "alert_id": test_id,
+        "type": "GAS_LEAK",
+        "severity": "CRITICAL",
+        "zone": "RIG_FLOOR",
+        "message": "HARDWARE TEST — NOT PRODUCTION: Verifying ESP32 physical BLE transmission to worker handset.",
+        "timestamp": int(time.time()),
+        "sequence": len(gateway_alerts_queue) + 1,
+    }
+    gateway_alerts_queue.append(test_alert)
+    return {"status": "test_alert_created", "alert": test_alert}
+
 
 
 @app.post("/api/alerts/{alert_id}/investigate", tags=["Alert Engine"])
@@ -653,6 +907,39 @@ def resolve_alert(
         organization_id=user.organization_id,
     )
     return alt.to_dict()
+
+
+@app.post("/api/alerts/test", tags=["Alert Engine"])
+async def trigger_test_alert_endpoint(
+    well_id: str = Query("15/9-F-15", description="Target well ID"),
+    severity: str = Query("CRITICAL", description="CRITICAL, HIGH, MEDIUM, LOW"),
+    title: str = Query("⚠ DRILLING SAFETY ALERT", description="Alert headline"),
+    message: str = Query("Abnormal influx detected near bit position. Verify well integrity and prepare muster.", description="Alert description"),
+    state_mgr: ApplicationStateManager = Depends(get_app_state),
+):
+    """Triggers an instantaneous test alert broadcast over WebSocket to mobile & web consoles."""
+    st = state_mgr.get_well_state(well_id)
+    current_md = st.get("current_md", 3240.0) or 3240.0
+    sev_enum = getattr(AlertSeverity, severity.upper(), AlertSeverity.CRITICAL)
+    alert = global_alert_engine.create_alert(
+        well_id=well_id,
+        title=title,
+        description=message,
+        severity=sev_enum,
+        source=AlertSource.ML_PREDICTION,
+        current_md=current_md,
+        evidence="Manual test trigger via API",
+        organization_id="00000000-0000-0000-0000-000000000001",
+    )
+    alert_dict = alert.to_dict()
+    # Broadcast to all connected WebSocket clients on this well
+    queues = broadcaster.queues.get(well_id, [])
+    for q in list(queues):
+        try:
+            q.put_nowait({"type": "alert_created", "data": alert_dict})
+        except Exception:
+            pass
+    return {"success": True, "alert": alert_dict, "broadcast_clients": len(queues)}
 
 
 # ============================================================
@@ -832,9 +1119,8 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
     logger.info(f"WebSocket client connected for well '{well_id}' (User: {session.email}, Org: {session.organization_id})")
     state_mgr = get_app_state()
 
-    # Automatically activate stream for requested well if changing wells or not yet streaming
-    st_check = state_mgr.get_well_state(well_id)
-    if not st_check.get("is_streaming") or state_mgr.stream_client.well_id != well_id or st_check.get("samples_received", 0) == 0:
+    # Only auto-initialize on initial system startup if well is unset
+    if not state_mgr.stream_client.well_id:
         state_mgr.send_stream_command("start", well_id=well_id)
 
     try:
@@ -844,6 +1130,8 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
             "data": {
                 "well_id": well_id,
                 "status": st["stream_status"],
+                "is_streaming": st.get("is_streaming", False),
+                "speed": st.get("speed", 50.0),
                 "current_md": st["current_md"],
                 "samples_received": st["samples_received"],
                 "data_source": SCIENTIFIC_LABEL

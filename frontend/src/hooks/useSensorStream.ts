@@ -178,7 +178,7 @@ export function useSensorStream(selectedWell: string) {
           } else if (msg.type === "ml_update" && msg.data) {
             setMlState(msg.data);
           } else if (msg.type === "alert_created" && msg.data) {
-            // Dispatch custom DOM event so AlertsPage prepends the card
+            // Dispatch custom DOM event so AlertsPage and LiveTelemetry popovers show it
             window.dispatchEvent(new CustomEvent("ertmac:alert_created", { detail: msg.data }));
             // Dispatch toast event for global notification
             window.dispatchEvent(new CustomEvent("ertmac:toast", {
@@ -188,9 +188,15 @@ export function useSensorStream(selectedWell: string) {
                 description: `Well ${msg.data.well_id} @ MD ${msg.data.current_md?.toFixed(1)}m`,
               }
             }));
+          } else if (msg.type === "alert_acknowledged" && msg.data) {
+            window.dispatchEvent(new CustomEvent("ertmac:alert_acknowledged", { detail: msg.data }));
           } else if (msg.type === "stream_status" && msg.data) {
-            if (msg.data.status === "LIVE") {
-              setStatus("LIVE");
+            if (typeof msg.data.is_streaming === "boolean") {
+              setIsStreaming(msg.data.is_streaming);
+              userPausedRef.current = !msg.data.is_streaming;
+            }
+            if (msg.data.status) {
+              setStatus(msg.data.status === "PAUSED" ? "STREAM DISCONNECTED" : "LIVE");
             }
           }
         } catch (err) {

@@ -163,119 +163,92 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div 
-      className="min-h-screen pb-[48px] relative font-['Space_Grotesk',sans-serif]"
-      style={{ 
-        backgroundColor: "#050505", 
-        backgroundImage: "radial-gradient(circle at center, rgba(5, 5, 5, 0.5) 0%, rgba(5, 5, 5, 0.95) 100%), url('/bg-map.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed"
-      }}
-    >
-      <div className="relative z-10 max-w-[1200px] mx-auto px-[32px] pt-[32px] space-y-[28px]">
+    <div className="min-h-screen bg-[var(--bg)] pb-12">
+      <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-6">
         {/* Header Banner */}
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 relative">
-          <div className="relative z-10 flex flex-col gap-[12px]">
-            <h1 className="text-[32px] font-[700] text-white uppercase tracking-wider drop-shadow-sm">
-              OPERATOR CONFIGURATION & PERSONAL SETTINGS
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight">
+              OPERATOR CONFIGURATION &amp; PERSONAL SETTINGS
             </h1>
+            <p className="text-[13px] text-[var(--text-muted)] mt-1">
+              Manage alert dispatch thresholds, proximity correlation parameters, and Supabase cloud sync preferences.
+            </p>
           </div>
 
           {/* User Identity Pill */}
-          <div 
-            className="relative z-10 flex items-center gap-[16px] px-[20px] py-[14px] rounded-[16px] shrink-0 self-start md:self-auto transition-all"
-            style={{
-              background: "rgba(24, 20, 15, 0.60)",
-              border: "1px solid rgba(255, 138, 0, 0.2)",
-            }}
-          >
-            <div className="w-[40px] h-[40px] rounded-[10px] bg-[rgba(255,138,0,0.1)] border border-[rgba(255,138,0,0.3)] flex items-center justify-center">
-              <UserCheck className="w-5 h-5 text-[#FF9D1A]" />
+          <div className="flex items-center gap-3 px-4 py-2.5 bg-white border border-[var(--border)] rounded-xl shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center">
+              <UserCheck className="w-5 h-5 text-[var(--blue)]" />
             </div>
             <div>
-              <div className="text-[13px] text-white font-[700] tracking-wide">{profile?.full_name || profile?.email || "Operator"}</div>
-              <div className="text-[11px] text-[#FF8A00] font-mono mt-0.5 flex items-center gap-2">
+              <div className="text-[13px] font-bold text-[var(--navy)]">{profile?.full_name || profile?.email || "Operator"}</div>
+              <div className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5 flex items-center gap-2">
                 {profile?.email} 
-                <span className="text-[#00D084] font-[700] bg-[rgba(0,208,132,0.1)] px-1.5 py-0.5 rounded-[4px] border border-[rgba(0,208,132,0.3)]">• ADMIN</span>
+                <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">• ADMIN</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* Interactive Settings Edit Form */}
-        <div 
-          className="rounded-[20px] p-[32px] space-y-[28px] relative group"
-          style={{
-            background: "rgba(18, 16, 13, 0.72)",
-            backdropFilter: "blur(14px)",
-            WebkitBackdropFilter: "blur(14px)",
-            border: "1px solid rgba(255, 138, 0, 0.3)",
-            boxShadow: "0 8px 35px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04)"
-          }}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(255,138,0,0.2)] pb-[16px]">
-            <div className="flex items-center gap-3">
-              <Database className="w-5 h-5 text-[#FF9D1A] drop-shadow-[0_0_5px_rgba(255,157,26,0.6)]" />
-              <h2 className="text-[15px] font-[700] text-white uppercase tracking-wider drop-shadow-sm">
+        <div className="bg-white border border-[var(--border)] rounded-xl p-6 space-y-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+            <div className="flex items-center gap-2.5">
+              <Database className="w-5 h-5 text-[var(--blue)]" />
+              <h2 className="text-[15px] font-bold text-[var(--navy)] uppercase tracking-wider">
                 SUPABASE CLOUD SETTINGS (CRUD)
               </h2>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#00D084] font-[700] font-mono tracking-widest bg-[rgba(0,208,132,0.1)] px-[12px] py-[6px] rounded-[8px] border border-[rgba(0,208,132,0.3)] flex items-center gap-2 shadow-[0_0_10px_rgba(0,208,132,0.1)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00D084] shadow-[0_0_5px_#00D084] animate-pulse" />
+              <span className="text-[11px] font-bold font-mono text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 INDIVIDUAL USER ISOLATION
               </span>
             </div>
           </div>
 
           {saveSuccess && (
-            <div className="flex items-center gap-3 bg-[rgba(0,208,132,0.1)] border border-[rgba(0,208,132,0.4)] rounded-[12px] p-[16px] text-[13px] text-[#00D084] shadow-[0_0_15px_rgba(0,208,132,0.15)]">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <span className="font-sans font-[500]">{saveSuccess}</span>
+            <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-[13px] text-emerald-800">
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+              <span className="font-medium">{saveSuccess}</span>
             </div>
           )}
 
           {saveError && (
-            <div className="flex items-center gap-3 bg-[rgba(255,77,95,0.1)] border border-[rgba(255,77,95,0.4)] rounded-[12px] p-[16px] text-[13px] text-[#FF4D5F] shadow-[0_0_15px_rgba(255,77,95,0.15)]">
-              <AlertCircle className="w-5 h-5 shrink-0" />
-              <span className="font-sans font-[500]">{saveError}</span>
+            <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-lg p-4 text-[13px] text-red-800">
+              <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
+              <span className="font-medium">{saveError}</span>
             </div>
           )}
 
           {loading ? (
-            <div className="py-[60px] flex flex-col items-center justify-center gap-4 text-[#9AA0A6]">
-              <Loader2 className="w-8 h-8 animate-spin text-[#FF9D1A]" />
-              <span className="text-[12px] uppercase tracking-widest font-[700]">Loading user settings from Supabase...</span>
+            <div className="py-12 flex flex-col items-center justify-center gap-3 text-[var(--text-muted)]">
+              <Loader2 className="w-8 h-8 animate-spin text-[var(--blue)]" />
+              <span className="text-[12px] uppercase tracking-wider font-bold">Loading user settings from Supabase...</span>
             </div>
           ) : (
-            <form onSubmit={handleSave} className="space-y-[28px]">
+            <form onSubmit={handleSave} className="space-y-6">
               {/* Section 1: Email Target & Rate Limiting Governance */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-[24px]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* 1A: Recipient Account */}
-                <div 
-                  className="p-[24px] rounded-[16px] space-y-[16px] flex flex-col justify-between"
-                  style={{
-                    background: "rgba(24, 20, 15, 0.60)",
-                    border: "1px solid rgba(255,138,0,0.15)",
-                  }}
-                >
-                  <div className="flex items-start gap-[16px]">
-                    <div className="w-[44px] h-[44px] shrink-0 rounded-[12px] bg-[rgba(255,138,0,0.1)] border border-[rgba(255,138,0,0.3)] flex items-center justify-center">
-                      <Mail className="w-5 h-5 text-[#FF9D1A]" />
+                <div className="p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-4 flex flex-col justify-between">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-10 h-10 shrink-0 rounded-lg bg-white border border-[var(--border)] flex items-center justify-center shadow-sm">
+                      <Mail className="w-5 h-5 text-[var(--blue)]" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 mb-[4px]">
-                        <label className="text-[13px] text-white font-[700] uppercase tracking-wider block">
+                      <div className="flex items-center gap-2 mb-1">
+                        <label className="text-[13px] text-[var(--navy)] font-bold uppercase tracking-wider block">
                           ALERT DISPATCH EMAIL
                         </label>
                         {sendToLoginAccount && (
-                          <span className="text-[10px] font-mono text-[#00D084] bg-[rgba(0,208,132,0.1)] border border-[rgba(0,208,132,0.3)] px-2 py-0.5 rounded-full font-[700]">
+                          <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
                             ● LOGIN ACCOUNT
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-[#9AA0A6] font-sans leading-relaxed">
+                      <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
                         Drilling alerts, offset hazards, and rig reports will be dispatched to this address.
                       </p>
                     </div>
@@ -294,10 +267,9 @@ export const SettingsPage: React.FC = () => {
                             setEmailInput(profile.email);
                           }
                         }}
-                        className="w-[16px] h-[16px] rounded border-[#FF8A00] text-[#FF8A00] focus:ring-[#FF8A00] bg-transparent cursor-pointer"
-                        style={{ accentColor: "#FF8A00" }}
+                        className="w-4 h-4 rounded border-slate-300 text-[var(--blue)] focus:ring-[var(--blue)] cursor-pointer"
                       />
-                      <span className="text-[12px] text-white font-medium">
+                      <span className="text-[12.5px] text-[var(--text)] font-medium">
                         Send to Login Account ({profile?.email || "Authenticated Operator"})
                       </span>
                     </label>
@@ -313,12 +285,7 @@ export const SettingsPage: React.FC = () => {
                           }
                         }}
                         placeholder="operator@company.com"
-                        className="w-full rounded-[12px] px-[16px] py-[13px] text-[13px] font-mono text-[#FF9D1A] transition-all focus:outline-none placeholder:text-[#6B7280]"
-                        style={{
-                          background: "rgba(0,0,0,0.6)",
-                          border: "1px solid rgba(255,138,0,0.3)",
-                          boxShadow: "inset 0 0 15px rgba(0,0,0,0.5)"
-                        }}
+                        className="w-full rounded-lg px-4 py-2.5 text-[13px] font-mono text-[var(--navy)] bg-white border border-[var(--border)] focus:outline-none focus:border-[var(--blue)] shadow-sm"
                       />
                       {profile?.email && emailInput !== profile.email && (
                         <button
@@ -327,7 +294,7 @@ export const SettingsPage: React.FC = () => {
                             setEmailInput(profile.email || "");
                             setSendToLoginAccount(true);
                           }}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono font-[700] text-[#00D084] hover:text-white px-2 py-1 bg-[rgba(0,208,132,0.15)] border border-[rgba(0,208,132,0.3)] rounded-[6px] transition-all"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-emerald-700 hover:bg-emerald-100 px-2 py-1 bg-emerald-50 border border-emerald-200 rounded transition-colors cursor-pointer"
                         >
                           Use Login Email
                         </button>
@@ -337,34 +304,25 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {/* 1B: Email Rate Limiter (Max 4 Mails per Sec) */}
-                <div 
-                  className="p-[24px] rounded-[16px] space-y-[16px] flex flex-col justify-between"
-                  style={{
-                    background: "rgba(24, 20, 15, 0.60)",
-                    border: "1px solid rgba(255,138,0,0.15)",
-                  }}
-                >
-                  <div className="flex items-start gap-[16px]">
-                    <div className="w-[44px] h-[44px] shrink-0 rounded-[12px] bg-[rgba(255,138,0,0.1)] border border-[rgba(255,138,0,0.3)] flex items-center justify-center">
-                      <Clock className="w-5 h-5 text-[#FF9D1A]" />
+                <div className="p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-4 flex flex-col justify-between">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-10 h-10 shrink-0 rounded-lg bg-white border border-[var(--border)] flex items-center justify-center shadow-sm">
+                      <Clock className="w-5 h-5 text-[var(--blue)]" />
                     </div>
                     <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2 mb-[4px]">
-                        <label className="text-[13px] text-white font-[700] uppercase tracking-wider block">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="text-[13px] text-[var(--navy)] font-bold uppercase tracking-wider block">
                           EMAIL RATE LIMIT (PER SECOND)
                         </label>
                         <span 
-                          className="text-[11px] font-mono font-[700] px-2.5 py-0.5 rounded-full border shadow-sm"
-                          style={{
-                            background: emailRateLimit <= 4 ? "rgba(0,208,132,0.1)" : "rgba(255,138,0,0.1)",
-                            borderColor: emailRateLimit <= 4 ? "rgba(0,208,132,0.3)" : "rgba(255,138,0,0.3)",
-                            color: emailRateLimit <= 4 ? "#00D084" : "#FF9D1A",
-                          }}
+                          className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border shadow-sm ${
+                            emailRateLimit <= 4 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
                         >
                           {emailRateLimit} MAILS / SEC
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#9AA0A6] font-sans leading-relaxed">
+                      <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
                         Sliding-window dispatch throttler. Guarantees maximum of {emailRateLimit} emails/sec to prevent alert storms.
                       </p>
                     </div>
@@ -373,7 +331,7 @@ export const SettingsPage: React.FC = () => {
                   <div className="pt-2 space-y-3">
                     {/* Slider */}
                     <div className="flex items-center gap-3">
-                      <span className="text-[11px] font-mono text-[#71717A]">1/s</span>
+                      <span className="text-[11px] font-mono text-[var(--text-muted)]">1/s</span>
                       <input
                         type="range"
                         min="1"
@@ -381,9 +339,9 @@ export const SettingsPage: React.FC = () => {
                         step="1"
                         value={emailRateLimit}
                         onChange={(e) => setEmailRateLimit(parseInt(e.target.value, 10))}
-                        className="w-full h-2 rounded-lg bg-black/60 appearance-none cursor-pointer accent-[#FF8A00]"
+                        className="w-full h-2 rounded-lg bg-slate-200 appearance-none cursor-pointer accent-[var(--blue)]"
                       />
-                      <span className="text-[11px] font-mono text-[#71717A]">10/s</span>
+                      <span className="text-[11px] font-mono text-[var(--text-muted)]">10/s</span>
                     </div>
 
                     {/* Presets */}
@@ -393,10 +351,10 @@ export const SettingsPage: React.FC = () => {
                           key={val}
                           type="button"
                           onClick={() => setEmailRateLimit(val)}
-                          className={`flex-1 py-1.5 px-2 rounded-[8px] text-[11px] font-mono font-[700] transition-all border ${
+                          className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-mono font-bold transition-all border cursor-pointer ${
                             emailRateLimit === val
-                              ? "bg-[#FF8A00]/20 border-[#FF8A00] text-white shadow-[0_0_10px_rgba(255,138,0,0.2)]"
-                              : "bg-black/40 border-white/10 text-[#A1A1AA] hover:border-white/20 hover:text-white"
+                              ? "bg-[var(--blue)] border-[var(--blue)] text-white shadow-sm"
+                              : "bg-white border-[var(--border)] text-[var(--text-muted)] hover:bg-slate-50"
                           }`}
                         >
                           {val}/s {val === 4 ? "(Def)" : ""}
@@ -408,21 +366,15 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {/* Section 2: Correlation Windows */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-[24px]">
-                <div 
-                  className="p-[24px] rounded-[16px] space-y-[16px]"
-                  style={{
-                    background: "rgba(24, 20, 15, 0.60)",
-                    border: "1px solid rgba(255,138,0,0.15)",
-                  }}
-                >
-                  <div className="flex items-center gap-[12px]">
-                    <Activity className="w-4 h-4 text-[#FF9D1A]" />
-                    <label className="text-[12px] text-white font-[700] uppercase tracking-wider block">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[var(--blue)]" />
+                    <label className="text-[12px] text-[var(--navy)] font-bold uppercase tracking-wider block">
                       DEFAULT PROXIMITY SEARCH RADIUS (KM)
                     </label>
                   </div>
-                  <p className="text-[11px] text-[#9AA0A6] font-sans">
+                  <p className="text-[12px] text-[var(--text-muted)]">
                     Search radius applied when querying offset historical wells.
                   </p>
                   <div className="relative">
@@ -433,40 +385,22 @@ export const SettingsPage: React.FC = () => {
                       max="100"
                       value={radiusInput}
                       onChange={(e) => setRadiusInput(parseFloat(e.target.value) || 5.0)}
-                      className="w-full rounded-[12px] px-[20px] py-[14px] text-[14px] font-mono font-[700] text-white transition-all focus:outline-none"
-                      style={{
-                        background: "rgba(0,0,0,0.6)",
-                        border: "1px solid rgba(255,138,0,0.3)",
-                      }}
-                      onFocus={(e) => {
-                        e.currentTarget.style.borderColor = "rgba(255,138,0,0.6)";
-                        e.currentTarget.style.boxShadow = "0 0 20px rgba(255,138,0,0.15)";
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = "rgba(255,138,0,0.3)";
-                        e.currentTarget.style.boxShadow = "none";
-                      }}
+                      className="w-full rounded-lg px-4 py-2.5 text-[14px] font-mono font-bold text-[var(--navy)] bg-white border border-[var(--border)] focus:outline-none focus:border-[var(--blue)] shadow-sm"
                     />
-                    <span className="absolute right-[20px] top-[50%] -translate-y-[50%] text-[#9AA0A6] text-[11px] font-[700] font-mono pointer-events-none">
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-[11px] font-bold font-mono pointer-events-none">
                       KM
                     </span>
                   </div>
                 </div>
 
-                <div 
-                  className="p-[24px] rounded-[16px] space-y-[16px]"
-                  style={{
-                    background: "rgba(24, 20, 15, 0.60)",
-                    border: "1px solid rgba(255,138,0,0.15)",
-                  }}
-                >
-                  <div className="flex items-center gap-[12px]">
-                    <Activity className="w-4 h-4 text-[#FF9D1A]" />
-                    <label className="text-[12px] text-white font-[700] uppercase tracking-wider block">
+                <div className="p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[var(--blue)]" />
+                    <label className="text-[12px] text-[var(--navy)] font-bold uppercase tracking-wider block">
                       DEFAULT DEPTH CORRELATION WINDOW (M)
                     </label>
                   </div>
-                  <p className="text-[11px] text-[#9AA0A6] font-sans">
+                  <p className="text-[12px] text-[var(--text-muted)]">
                     Vertical depth search band (± MD) for finding matching historical DDR events.
                   </p>
                   <div className="relative">
@@ -477,21 +411,9 @@ export const SettingsPage: React.FC = () => {
                       max="500"
                       value={depthInput}
                       onChange={(e) => setDepthInput(parseFloat(e.target.value) || 50.0)}
-                      className="w-full rounded-[12px] px-[20px] py-[14px] text-[14px] font-mono font-[700] text-white transition-all focus:outline-none"
-                      style={{
-                        background: "rgba(0,0,0,0.6)",
-                        border: "1px solid rgba(255,138,0,0.3)",
-                      }}
-                      onFocus={(e) => {
-                        e.currentTarget.style.borderColor = "rgba(255,138,0,0.6)";
-                        e.currentTarget.style.boxShadow = "0 0 20px rgba(255,138,0,0.15)";
-                      }}
-                      onBlur={(e) => {
-                        e.currentTarget.style.borderColor = "rgba(255,138,0,0.3)";
-                        e.currentTarget.style.boxShadow = "none";
-                      }}
+                      className="w-full rounded-lg px-4 py-2.5 text-[14px] font-mono font-bold text-[var(--navy)] bg-white border border-[var(--border)] focus:outline-none focus:border-[var(--blue)] shadow-sm"
                     />
-                    <span className="absolute right-[20px] top-[50%] -translate-y-[50%] text-[#9AA0A6] text-[11px] font-[700] font-mono pointer-events-none">
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-[11px] font-bold font-mono pointer-events-none">
                       M
                     </span>
                   </div>
@@ -499,266 +421,124 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {/* Section 3: Notification Filtering Matrix */}
-              <div 
-                className="p-[28px] rounded-[16px] space-y-[20px]"
-                style={{
-                  background: "rgba(24, 20, 15, 0.60)",
-                  border: "1px solid rgba(255,138,0,0.15)",
-                }}
-              >
-                <div className="flex items-center gap-[12px]">
-                  <BellRing className="w-5 h-5 text-[#FF9D1A] drop-shadow-[0_0_5px_rgba(255,157,26,0.6)]" />
-                  <h3 className="text-[14px] text-white font-[700] uppercase tracking-wider block">
+              <div className="p-6 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <BellRing className="w-5 h-5 text-[var(--blue)]" />
+                  <h3 className="text-[14px] text-[var(--navy)] font-bold uppercase tracking-wider block">
                     NOTIFICATION FILTER MATRIX
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[16px] pt-[8px]">
-                  {/* Email Dispatch - Orange */}
-                  <label 
-                    className="flex items-start gap-[16px] p-[20px] rounded-[16px] cursor-pointer transition-all duration-200 group"
-                    style={{
-                      background: "rgba(0,0,0,0.4)",
-                      border: "1px solid rgba(255,138,0,0.2)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-3px)";
-                      e.currentTarget.style.borderColor = "rgba(255,138,0,0.5)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(255,138,0,0.15)";
-                      e.currentTarget.style.background = "rgba(255,138,0,0.03)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.borderColor = "rgba(255,138,0,0.2)";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    }}
-                  >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+                  {/* Email Dispatch */}
+                  <label className="flex items-start gap-3.5 p-4 rounded-xl border border-[var(--border)] bg-white hover:border-[var(--blue)] transition-all cursor-pointer shadow-sm">
                     <input
                       type="checkbox"
                       checked={emailEnabled}
                       onChange={(e) => setEmailEnabled(e.target.checked)}
-                      className="w-[18px] h-[18px] mt-[2px] rounded border-[#FF8A00] text-[#FF8A00] focus:ring-[#FF8A00] bg-transparent transition-colors cursor-pointer"
-                      style={{ accentColor: "#FF8A00" }}
+                      className="w-4 h-4 mt-0.5 rounded border-slate-300 text-[var(--blue)] focus:ring-[var(--blue)] cursor-pointer"
                     />
                     <div className="flex-1">
-                      <span className="font-[700] text-white text-[13px] block tracking-wide">Email Dispatch</span>
-                      <span className="text-[11px] text-[#9AA0A6] font-sans mt-[4px] block">Master email toggle</span>
+                      <span className="font-bold text-[var(--navy)] text-[13px] block">Email Dispatch</span>
+                      <span className="text-[11px] text-[var(--text-muted)] mt-0.5 block">Master email toggle</span>
                     </div>
-                    <Mail className="w-5 h-5 text-[#FF9D1A] opacity-[0.4] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_8px_#FF9D1A] transition-all" />
+                    <Mail className="w-5 h-5 text-[var(--blue)] shrink-0" />
                   </label>
 
-                  {/* Critical Severity - Red */}
-                  <label 
-                    className="flex items-start gap-[16px] p-[20px] rounded-[16px] cursor-pointer transition-all duration-200 group"
-                    style={{
-                      background: "rgba(0,0,0,0.4)",
-                      border: "1px solid rgba(255,77,95,0.2)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-3px)";
-                      e.currentTarget.style.borderColor = "rgba(255,77,95,0.5)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(255,77,95,0.15)";
-                      e.currentTarget.style.background = "rgba(255,77,95,0.03)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.borderColor = "rgba(255,77,95,0.2)";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    }}
-                  >
+                  {/* Critical Severity */}
+                  <label className="flex items-start gap-3.5 p-4 rounded-xl border border-red-200 bg-red-50/40 hover:border-red-300 transition-all cursor-pointer shadow-sm">
                     <input
                       type="checkbox"
                       checked={criticalAlerts}
                       onChange={(e) => setCriticalAlerts(e.target.checked)}
-                      className="w-[18px] h-[18px] mt-[2px] rounded border-[#FF4D5F] text-[#FF4D5F] focus:ring-[#FF4D5F] bg-transparent transition-colors cursor-pointer"
-                      style={{ accentColor: "#FF4D5F" }}
+                      className="w-4 h-4 mt-0.5 rounded border-red-300 text-red-600 focus:ring-red-500 cursor-pointer"
                     />
                     <div className="flex-1">
-                      <span className="font-[700] text-[#FF4D5F] text-[13px] block tracking-wide">Critical Severity</span>
-                      <span className="text-[11px] text-[#9AA0A6] font-sans mt-[4px] block">Packs, kicks & stuck pipe</span>
+                      <span className="font-bold text-red-700 text-[13px] block">Critical Severity</span>
+                      <span className="text-[11px] text-red-600/80 mt-0.5 block">Packs, kicks &amp; stuck pipe</span>
                     </div>
-                    <AlertTriangle className="w-5 h-5 text-[#FF4D5F] opacity-[0.4] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_8px_#FF4D5F] transition-all" />
+                    <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
                   </label>
 
-                  {/* High Severity - Yellow/Orange */}
-                  <label 
-                    className="flex items-start gap-[16px] p-[20px] rounded-[16px] cursor-pointer transition-all duration-200 group"
-                    style={{
-                      background: "rgba(0,0,0,0.4)",
-                      border: "1px solid rgba(255,170,0,0.2)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-3px)";
-                      e.currentTarget.style.borderColor = "rgba(255,170,0,0.5)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(255,170,0,0.15)";
-                      e.currentTarget.style.background = "rgba(255,170,0,0.03)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.borderColor = "rgba(255,170,0,0.2)";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    }}
-                  >
+                  {/* High Severity */}
+                  <label className="flex items-start gap-3.5 p-4 rounded-xl border border-amber-200 bg-amber-50/40 hover:border-amber-300 transition-all cursor-pointer shadow-sm">
                     <input
                       type="checkbox"
                       checked={highAlerts}
                       onChange={(e) => setHighAlerts(e.target.checked)}
-                      className="w-[18px] h-[18px] mt-[2px] rounded border-[#FFAA00] text-[#FFAA00] focus:ring-[#FFAA00] bg-transparent transition-colors cursor-pointer"
-                      style={{ accentColor: "#FFAA00" }}
+                      className="w-4 h-4 mt-0.5 rounded border-amber-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
                     />
                     <div className="flex-1">
-                      <span className="font-[700] text-[#FFAA00] text-[13px] block tracking-wide">High Severity</span>
-                      <span className="text-[11px] text-[#9AA0A6] font-sans mt-[4px] block">Losses, tight hole, vibrations</span>
+                      <span className="font-bold text-amber-700 text-[13px] block">High Severity</span>
+                      <span className="text-[11px] text-amber-600/80 mt-0.5 block">Losses, tight hole, vibrations</span>
                     </div>
-                    <Activity className="w-5 h-5 text-[#FFAA00] opacity-[0.4] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_8px_#FFAA00] transition-all" />
+                    <Activity className="w-5 h-5 text-amber-600 shrink-0" />
                   </label>
 
-                  {/* Medium Severity - Blue */}
-                  <label 
-                    className="flex items-start gap-[16px] p-[20px] rounded-[16px] cursor-pointer transition-all duration-200 group"
-                    style={{
-                      background: "rgba(0,0,0,0.4)",
-                      border: "1px solid rgba(59,130,246,0.2)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-3px)";
-                      e.currentTarget.style.borderColor = "rgba(59,130,246,0.5)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(59,130,246,0.15)";
-                      e.currentTarget.style.background = "rgba(59,130,246,0.03)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.borderColor = "rgba(59,130,246,0.2)";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    }}
-                  >
+                  {/* Medium Severity */}
+                  <label className="flex items-start gap-3.5 p-4 rounded-xl border border-blue-200 bg-blue-50/40 hover:border-blue-300 transition-all cursor-pointer shadow-sm">
                     <input
                       type="checkbox"
                       checked={mediumAlerts}
                       onChange={(e) => setMediumAlerts(e.target.checked)}
-                      className="w-[18px] h-[18px] mt-[2px] rounded border-[#3B82F6] text-[#3B82F6] focus:ring-[#3B82F6] bg-transparent transition-colors cursor-pointer"
-                      style={{ accentColor: "#3B82F6" }}
+                      className="w-4 h-4 mt-0.5 rounded border-blue-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                     />
                     <div className="flex-1">
-                      <span className="font-[700] text-[#3B82F6] text-[13px] block tracking-wide">Medium Severity</span>
-                      <span className="text-[11px] text-[#9AA0A6] font-sans mt-[4px] block">Parameter drifts & warnings</span>
+                      <span className="font-bold text-blue-700 text-[13px] block">Medium Severity</span>
+                      <span className="text-[11px] text-blue-600/80 mt-0.5 block">Parameter drifts &amp; warnings</span>
                     </div>
-                    <Gauge className="w-5 h-5 text-[#3B82F6] opacity-[0.4] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_8px_#3B82F6] transition-all" />
+                    <Gauge className="w-5 h-5 text-blue-600 shrink-0" />
                   </label>
 
-                  {/* Offset Events - Purple */}
-                  <label 
-                    className="flex items-start gap-[16px] p-[20px] rounded-[16px] cursor-pointer transition-all duration-200 group"
-                    style={{
-                      background: "rgba(0,0,0,0.4)",
-                      border: "1px solid rgba(168,85,247,0.2)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-3px)";
-                      e.currentTarget.style.borderColor = "rgba(168,85,247,0.5)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(168,85,247,0.15)";
-                      e.currentTarget.style.background = "rgba(168,85,247,0.03)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.borderColor = "rgba(168,85,247,0.2)";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    }}
-                  >
+                  {/* Offset Events */}
+                  <label className="flex items-start gap-3.5 p-4 rounded-xl border border-purple-200 bg-purple-50/40 hover:border-purple-300 transition-all cursor-pointer shadow-sm">
                     <input
                       type="checkbox"
                       checked={historicalAlerts}
                       onChange={(e) => setHistoricalAlerts(e.target.checked)}
-                      className="w-[18px] h-[18px] mt-[2px] rounded border-[#A855F7] text-[#A855F7] focus:ring-[#A855F7] bg-transparent transition-colors cursor-pointer"
-                      style={{ accentColor: "#A855F7" }}
+                      className="w-4 h-4 mt-0.5 rounded border-purple-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                     />
                     <div className="flex-1">
-                      <span className="font-[700] text-[#A855F7] text-[13px] block tracking-wide">Offset Events</span>
-                      <span className="text-[11px] text-[#9AA0A6] font-sans mt-[4px] block">Historical proximity matches</span>
+                      <span className="font-bold text-purple-700 text-[13px] block">Offset Events</span>
+                      <span className="text-[11px] text-purple-600/80 mt-0.5 block">Historical proximity matches</span>
                     </div>
-                    <MapPin className="w-5 h-5 text-[#A855F7] opacity-[0.4] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_8px_#A855F7] transition-all" />
+                    <MapPin className="w-5 h-5 text-purple-600 shrink-0" />
                   </label>
 
-                  {/* Report Handovers - Green */}
-                  <label 
-                    className="flex items-start gap-[16px] p-[20px] rounded-[16px] cursor-pointer transition-all duration-200 group"
-                    style={{
-                      background: "rgba(0,0,0,0.4)",
-                      border: "1px solid rgba(0,208,132,0.2)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-3px)";
-                      e.currentTarget.style.borderColor = "rgba(0,208,132,0.5)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(0,208,132,0.15)";
-                      e.currentTarget.style.background = "rgba(0,208,132,0.03)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.borderColor = "rgba(0,208,132,0.2)";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.background = "rgba(0,0,0,0.4)";
-                    }}
-                  >
+                  {/* Report Handovers */}
+                  <label className="flex items-start gap-3.5 p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-300 transition-all cursor-pointer shadow-sm">
                     <input
                       type="checkbox"
                       checked={reportNotifications}
                       onChange={(e) => setReportNotifications(e.target.checked)}
-                      className="w-[18px] h-[18px] mt-[2px] rounded border-[#00D084] text-[#00D084] focus:ring-[#00D084] bg-transparent transition-colors cursor-pointer"
-                      style={{ accentColor: "#00D084" }}
+                      className="w-4 h-4 mt-0.5 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                     />
                     <div className="flex-1">
-                      <span className="font-[700] text-[#00D084] text-[13px] block tracking-wide">Report Handovers</span>
-                      <span className="text-[11px] text-[#9AA0A6] font-sans mt-[4px] block">Automated shift summaries</span>
+                      <span className="font-bold text-emerald-700 text-[13px] block">Report Handovers</span>
+                      <span className="text-[11px] text-emerald-600/80 mt-0.5 block">Automated shift summaries</span>
                     </div>
-                    <FileText className="w-5 h-5 text-[#00D084] opacity-[0.4] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_8px_#00D084] transition-all" />
+                    <FileText className="w-5 h-5 text-emerald-600 shrink-0" />
                   </label>
                 </div>
               </div>
 
               {/* Action Buttons (Save & Reset) */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-[16px] pt-[8px]">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-[var(--border)]">
                 <button
                   type="button"
                   onClick={handleReset}
                   disabled={resetting || saving}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-[24px] py-[14px] rounded-[12px] font-[700] text-[13px] text-[#9AA0A6] tracking-wider uppercase transition-all duration-200 cursor-pointer disabled:opacity-50"
-                  style={{
-                    background: "rgba(255,255,255,0.03)",
-                    border: "1px solid rgba(255,138,0,0.2)"
-                  }}
-                  onMouseEnter={(e) => {
-                    if(!resetting && !saving) {
-                      e.currentTarget.style.background = "rgba(255,138,0,0.08)";
-                      e.currentTarget.style.borderColor = "rgba(255,138,0,0.5)";
-                      e.currentTarget.style.color = "#FF9D1A";
-                      e.currentTarget.style.boxShadow = "0 0 15px rgba(255,138,0,0.15)";
-                      e.currentTarget.style.transform = "translateY(-1px)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if(!resetting && !saving) {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.03)";
-                      e.currentTarget.style.borderColor = "rgba(255,138,0,0.2)";
-                      e.currentTarget.style.color = "#9AA0A6";
-                      e.currentTarget.style.boxShadow = "none";
-                      e.currentTarget.style.transform = "none";
-                    }
-                  }}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-[13px] text-[var(--text-muted)] bg-white border border-[var(--border)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {resetting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      RESETTING...
+                      Resetting...
                     </>
                   ) : (
                     <>
-                      <Trash2 className="w-4 h-4" />
-                      RESET TO DEFAULTS
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                      Reset to Defaults
                     </>
                   )}
                 </button>
@@ -766,37 +546,17 @@ export const SettingsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={saving || resetting}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-[32px] py-[14px] rounded-[12px] font-[700] text-[14px] tracking-wider uppercase transition-all duration-200 cursor-pointer disabled:opacity-50"
-                  style={{
-                    background: "linear-gradient(90deg, #FF8A00, #FF6A00)",
-                    border: "1px solid rgba(255,170,100,0.5)",
-                    color: "#FFFFFF",
-                    boxShadow: "0 0 20px rgba(255,138,0,0.3), inset 0 0 15px rgba(255,255,255,0.2)"
-                  }}
-                  onMouseEnter={(e) => {
-                    if(!saving && !resetting) {
-                      e.currentTarget.style.transform = "translateY(-2px)";
-                      e.currentTarget.style.boxShadow = "0 8px 25px rgba(255,138,0,0.3), 0 0 25px rgba(255,138,0,0.5), inset 0 0 15px rgba(255,255,255,0.3)";
-                      e.currentTarget.style.filter = "brightness(1.1)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if(!saving && !resetting) {
-                      e.currentTarget.style.transform = "none";
-                      e.currentTarget.style.boxShadow = "0 0 20px rgba(255,138,0,0.3), inset 0 0 15px rgba(255,255,255,0.2)";
-                      e.currentTarget.style.filter = "none";
-                    }
-                  }}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-[13px] text-white bg-[var(--blue)] hover:bg-[#165bc6] shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {saving ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      SAVING...
+                      Saving...
                     </>
                   ) : (
                     <>
                       <Save className="w-4 h-4" />
-                      SAVE SETTINGS TO SUPABASE
+                      Save Settings to Supabase
                     </>
                   )}
                 </button>
@@ -807,160 +567,69 @@ export const SettingsPage: React.FC = () => {
 
         {/* Cloud & Supabase Sync Metadata */}
         {settings && (
-          <div 
-            className="rounded-[20px] p-[32px] space-y-[24px]"
-            style={{
-              background: "rgba(18, 16, 13, 0.72)",
-              backdropFilter: "blur(14px)",
-              WebkitBackdropFilter: "blur(14px)",
-              border: "1px solid rgba(255, 138, 0, 0.3)",
-              boxShadow: "0 8px 35px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04)"
-            }}
-          >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[rgba(255,138,0,0.2)] pb-[16px]">
-              <h2 className="text-[14px] font-[700] text-white uppercase tracking-wider flex items-center gap-3">
-                <Shield className="w-5 h-5 text-[#FF9D1A] drop-shadow-[0_0_5px_rgba(255,157,26,0.6)]" />
-                ACTIVE SUPABASE CLOUD STATUS & PROVENANCE
+          <div className="bg-white border border-[var(--border)] rounded-xl p-6 space-y-4 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+              <h2 className="text-[14px] font-bold text-[var(--navy)] uppercase tracking-wider flex items-center gap-2.5">
+                <Shield className="w-5 h-5 text-[var(--blue)]" />
+                ACTIVE SUPABASE CLOUD STATUS &amp; PROVENANCE
               </h2>
               {settings.updated_at && (
-                <span className="text-[11px] text-[#9AA0A6] font-mono tracking-widest uppercase">
+                <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-wider uppercase">
                   LAST UPDATED: {new Date(settings.updated_at).toLocaleString()}
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-[16px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 font-mono">
               {/* Supabase Postgres */}
-              <div 
-                className="p-[20px] rounded-[16px] transition-all duration-300 group"
-                style={{
-                  background: "rgba(24, 20, 15, 0.60)",
-                  border: "1px solid rgba(0,208,132,0.2)"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(0,208,132,0.5)";
-                  e.currentTarget.style.boxShadow = "0 0 20px rgba(0,208,132,0.15)";
-                  e.currentTarget.style.background = "rgba(0,208,132,0.05)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(0,208,132,0.2)";
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.background = "rgba(24, 20, 15, 0.60)";
-                }}
-              >
-                <div className="flex items-center gap-[12px] mb-[12px]">
-                  <Database className="w-4 h-4 text-[#00D084] opacity-[0.6] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_5px_#00D084] transition-all" />
-                  <span className="text-[#9AA0A6] text-[10px] font-[700] font-mono tracking-widest uppercase">SUPABASE POSTGRES</span>
+              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40">
+                <div className="flex items-center gap-2 mb-2">
+                  <Database className="w-4 h-4 text-emerald-600" />
+                  <span className="text-emerald-800 text-[10px] font-bold tracking-wider uppercase">SUPABASE POSTGRES</span>
                 </div>
-                <strong className="text-[#00D084] text-[13px] font-[700] tracking-wide block drop-shadow-[0_0_5px_rgba(0,208,132,0.3)]">CONNECTED (CLOUD)</strong>
+                <strong className="text-emerald-700 text-[13px] font-bold tracking-wide block">CONNECTED (CLOUD)</strong>
               </div>
 
               {/* Account Isolation */}
-              <div 
-                className="p-[20px] rounded-[16px] transition-all duration-300 group"
-                style={{
-                  background: "rgba(24, 20, 15, 0.60)",
-                  border: "1px solid rgba(56,189,248,0.2)"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(56,189,248,0.5)";
-                  e.currentTarget.style.boxShadow = "0 0 20px rgba(56,189,248,0.15)";
-                  e.currentTarget.style.background = "rgba(56,189,248,0.05)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(56,189,248,0.2)";
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.background = "rgba(24, 20, 15, 0.60)";
-                }}
-              >
-                <div className="flex items-center gap-[12px] mb-[12px]">
-                  <UserCheck className="w-4 h-4 text-[#38BDF8] opacity-[0.6] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_5px_#38BDF8] transition-all" />
-                  <span className="text-[#9AA0A6] text-[10px] font-[700] font-mono tracking-widest uppercase">ACCOUNT ISOLATION</span>
+              <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
+                <div className="flex items-center gap-2 mb-2">
+                  <UserCheck className="w-4 h-4 text-blue-600" />
+                  <span className="text-blue-800 text-[10px] font-bold tracking-wider uppercase">ACCOUNT ISOLATION</span>
                 </div>
-                <strong className="text-[#38BDF8] text-[13px] font-[700] font-mono tracking-wide block truncate drop-shadow-[0_0_5px_rgba(56,189,248,0.3)]" title={profile?.email}>
+                <strong className="text-blue-700 text-[13px] font-bold tracking-wide block truncate" title={profile?.email}>
                   {profile?.email || "Per-User"}
                 </strong>
               </div>
 
               {/* Email Rate Limit */}
-              <div 
-                className="p-[20px] rounded-[16px] transition-all duration-300 group"
-                style={{
-                  background: "rgba(24, 20, 15, 0.60)",
-                  border: "1px solid rgba(255,138,0,0.2)"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(255,138,0,0.5)";
-                  e.currentTarget.style.boxShadow = "0 0 20px rgba(255,138,0,0.15)";
-                  e.currentTarget.style.background = "rgba(255,138,0,0.05)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(255,138,0,0.2)";
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.background = "rgba(24, 20, 15, 0.60)";
-                }}
-              >
-                <div className="flex items-center gap-[12px] mb-[12px]">
-                  <Clock className="w-4 h-4 text-[#FF9D1A] opacity-[0.6] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_5px_#FF9D1A] transition-all" />
-                  <span className="text-[#9AA0A6] text-[10px] font-[700] font-mono tracking-widest uppercase">EMAIL RATE LIMIT</span>
+              <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40">
+                <div className="flex items-center gap-2 mb-2">
+                  <Clock className="w-4 h-4 text-amber-600" />
+                  <span className="text-amber-800 text-[10px] font-bold tracking-wider uppercase">EMAIL RATE LIMIT</span>
                 </div>
-                <strong className="text-[#FF9D1A] text-[13px] font-[700] tracking-wide block drop-shadow-[0_0_5px_rgba(255,157,26,0.3)]">
+                <strong className="text-amber-700 text-[13px] font-bold tracking-wide block">
                   {settings.email_rate_limit_per_sec ?? 4} / SEC (LOGIN USER)
                 </strong>
               </div>
 
               {/* Resend Notifications */}
-              <div 
-                className="p-[20px] rounded-[16px] transition-all duration-300 group"
-                style={{
-                  background: "rgba(24, 20, 15, 0.60)",
-                  border: `1px solid ${settings.resend_notifications_enabled ? 'rgba(0,208,132,0.2)' : 'rgba(255,138,0,0.2)'}`
-                }}
-                onMouseEnter={(e) => {
-                  const color = settings.resend_notifications_enabled ? '0,208,132' : '255,138,0';
-                  e.currentTarget.style.borderColor = `rgba(${color},0.5)`;
-                  e.currentTarget.style.boxShadow = `0 0 20px rgba(${color},0.15)`;
-                  e.currentTarget.style.background = `rgba(${color},0.05)`;
-                }}
-                onMouseLeave={(e) => {
-                  const color = settings.resend_notifications_enabled ? '0,208,132' : '255,138,0';
-                  e.currentTarget.style.borderColor = `rgba(${color},0.2)`;
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.background = "rgba(24, 20, 15, 0.60)";
-                }}
-              >
-                <div className="flex items-center gap-[12px] mb-[12px]">
-                  <BellRing className={`w-4 h-4 opacity-[0.6] group-hover:opacity-[1] transition-all ${settings.resend_notifications_enabled ? 'text-[#00D084] group-hover:drop-shadow-[0_0_5px_#00D084]' : 'text-[#FF8A00] group-hover:drop-shadow-[0_0_5px_#FF8A00]'}`} />
-                  <span className="text-[#9AA0A6] text-[10px] font-[700] font-mono tracking-widest uppercase">RESEND NOTIFICATIONS</span>
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
+                <div className="flex items-center gap-2 mb-2">
+                  <BellRing className="w-4 h-4 text-slate-600" />
+                  <span className="text-slate-700 text-[10px] font-bold tracking-wider uppercase">RESEND NOTIFICATIONS</span>
                 </div>
-                <strong className={`text-[13px] font-[700] tracking-wide block ${settings.resend_notifications_enabled ? 'text-[#00D084] drop-shadow-[0_0_5px_rgba(0,208,132,0.3)]' : 'text-[#FF8A00] drop-shadow-[0_0_5px_rgba(255,138,0,0.3)]'}`}>
+                <strong className={`text-[13px] font-bold tracking-wide block ${settings.resend_notifications_enabled ? 'text-emerald-700' : 'text-slate-600'}`}>
                   {settings.resend_notifications_enabled ? "ACTIVE (LIVE)" : "STUBBED"}
                 </strong>
               </div>
 
               {/* ML Readiness Gate */}
-              <div 
-                className="p-[20px] rounded-[16px] transition-all duration-300 group"
-                style={{
-                  background: "rgba(24, 20, 15, 0.60)",
-                  border: "1px solid rgba(0,208,132,0.2)"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(0,208,132,0.5)";
-                  e.currentTarget.style.boxShadow = "0 0 20px rgba(0,208,132,0.15)";
-                  e.currentTarget.style.background = "rgba(0,208,132,0.05)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = "rgba(0,208,132,0.2)";
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.background = "rgba(24, 20, 15, 0.60)";
-                }}
-              >
-                <div className="flex items-center gap-[12px] mb-[12px]">
-                  <Shield className="w-4 h-4 text-[#00D084] opacity-[0.6] group-hover:opacity-[1] group-hover:drop-shadow-[0_0_5px_#00D084] transition-all" />
-                  <span className="text-[#9AA0A6] text-[10px] font-[700] font-mono tracking-widest uppercase">ML READINESS GATE</span>
+              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40">
+                <div className="flex items-center gap-2 mb-2">
+                  <Shield className="w-4 h-4 text-emerald-600" />
+                  <span className="text-emerald-800 text-[10px] font-bold tracking-wider uppercase">ML READINESS GATE</span>
                 </div>
-                <strong className="text-[#00D084] text-[13px] font-[700] tracking-wide block drop-shadow-[0_0_5px_rgba(0,208,132,0.3)]">ENFORCED (RL_PROTECTED)</strong>
+                <strong className="text-emerald-700 text-[13px] font-bold tracking-wide block">ENFORCED (RL_PROTECTED)</strong>
               </div>
             </div>
           </div>
@@ -969,3 +638,4 @@ export const SettingsPage: React.FC = () => {
     </div>
   );
 };
+

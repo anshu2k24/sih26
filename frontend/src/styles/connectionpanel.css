@@ -1,0 +1,106 @@
+/* Connection Panel */
+.conn-panel {
+  background: var(--bg-card2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.conn-panel--unsupported {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.conn-icon { font-size: 2rem; }
+
+.conn-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.conn-sub {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.conn-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@keyframes dotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%       { transform: scale(1.5); opacity: 0.6; }
+}
+
+.conn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  animation: dotPulse 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.conn-status-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.conn-error {
+  font-size: 0.82rem;
+  color: #fca5a5;
+  background: #7f1d1d22;
+  border: 1px solid #ef444433;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  line-height: 1.5;
+}
+
+.conn-btn {
+  width: 100%;
+  padding: 13px;
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.2s, transform 0.1s;
+}
+.conn-btn:active { transform: scale(0.97); }
+.conn-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.conn-btn--primary {
+  background: linear-gradient(135deg, var(--blue), #1d4ed8);
+  color: #fff;
+  border: none;
+}
+.conn-btn--primary:hover:not(:disabled) { opacity: 0.88; }
+
+.conn-btn--danger {
+  background: transparent;
+  border: 1px solid var(--red);
+  color: var(--red);
+}
+.conn-btn--danger:hover { background: #ef444422; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.conn-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}

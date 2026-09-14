@@ -85,132 +85,68 @@ export const AuditPage: React.FC = () => {
   });
 
   const getActionBadgeStyle = (action: string) => {
-    if (action.includes("ALERT")) return "bg-[rgba(255,138,0,0.1)] text-[#FF9D1A] border-[rgba(255,138,0,0.3)] shadow-[0_0_10px_rgba(255,138,0,0.15)]";
-    if (action.includes("VERIF") || action.includes("DOCUMENT")) return "bg-[rgba(56,189,248,0.1)] text-[#38BDF8] border-[rgba(56,189,248,0.3)] shadow-[0_0_10px_rgba(56,189,248,0.15)]";
-    if (action.includes("REPORT")) return "bg-[rgba(192,132,252,0.1)] text-[#C084FC] border-[rgba(192,132,252,0.3)] shadow-[0_0_10px_rgba(192,132,252,0.15)]";
-    if (action.includes("AUTH") || action.includes("USER")) return "bg-[rgba(161,161,170,0.1)] text-[#D4D4D8] border-[rgba(161,161,170,0.3)] shadow-[0_0_10px_rgba(161,161,170,0.15)]";
-    return "bg-[rgba(255,255,255,0.05)] text-[#A1A1AA] border-[rgba(255,255,255,0.1)]";
+    if (action.includes("ALERT")) return "bg-amber-50 text-amber-700 border-amber-200";
+    if (action.includes("VERIF") || action.includes("DOCUMENT")) return "bg-blue-50 text-blue-700 border-blue-200";
+    if (action.includes("REPORT")) return "bg-purple-50 text-purple-700 border-purple-200";
+    if (action.includes("AUTH") || action.includes("USER")) return "bg-slate-100 text-slate-700 border-slate-200";
+    return "bg-slate-50 text-slate-600 border-slate-200";
   };
 
   return (
-    <div 
-      className="min-h-screen pb-[48px] relative font-['Space_Grotesk',sans-serif]"
-      style={{ 
-        backgroundColor: "#050505", 
-        backgroundImage: "radial-gradient(circle at center, rgba(5, 5, 5, 0.5) 0%, rgba(5, 5, 5, 0.95) 100%), url('/bg-map.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed"
-      }}
-    >
-      <div className="relative z-10 max-w-[1600px] mx-auto px-[32px] pt-[32px] space-y-[24px]">
+    <div className="min-h-screen bg-[var(--bg)] pb-12">
+      <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-6">
         {/* Header Banner */}
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 relative">
-          <div className="relative z-10 flex flex-col gap-[12px]">
-            <div className="flex items-center gap-4 flex-wrap">
-              <h1 className="text-[32px] font-[700] text-white uppercase tracking-wider drop-shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight">
                 IMMUTABLE OPERATIONAL AUDIT LOGS
               </h1>
-              <span 
-                className="text-[11px] px-[10px] py-[4px] rounded-[6px] font-[700] uppercase tracking-wider flex items-center gap-1.5 mt-1"
-                style={{ background: "rgba(16,185,129,0.1)", color: "#34D399", border: "1px solid rgba(16,185,129,0.3)", boxShadow: "0 0 10px rgba(16,185,129,0.15)" }}
-              >
+              <span className="text-[11px] px-2.5 py-1 rounded-md font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" /> APPEND-ONLY RLS ENFORCED
               </span>
             </div>
+            <p className="text-[13px] text-[var(--text-muted)] mt-1">
+              Cryptographically verified append-only audit trail for well operational compliance.
+            </p>
           </div>
-          <div className="relative z-10 flex items-center gap-[16px] shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={exportCSV}
               disabled={events.length === 0}
-              className="flex items-center gap-[8px] px-[24px] py-[12px] rounded-[12px] font-[700] text-[13px] uppercase tracking-wider transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed group"
-              style={{ background: "rgba(255,138,0,0.15)", color: "#FF9D1A", border: "1px solid rgba(255,138,0,0.4)" }}
-              onMouseEnter={(e) => {
-                if(events.length > 0) {
-                  e.currentTarget.style.background = "rgba(255,138,0,0.25)";
-                  e.currentTarget.style.borderColor = "#FF9D1A";
-                  e.currentTarget.style.boxShadow = "0 0 20px rgba(255,138,0,0.25)";
-                  e.currentTarget.style.transform = "translateY(-1px) scale(1.02)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                if(events.length > 0) {
-                  e.currentTarget.style.background = "rgba(255,138,0,0.15)";
-                  e.currentTarget.style.borderColor = "rgba(255,138,0,0.4)";
-                  e.currentTarget.style.boxShadow = "none";
-                  e.currentTarget.style.transform = "none";
-                }
-              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--blue)] hover:bg-[#165bc6] text-white font-semibold text-[13px] shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              <Download className="w-4 h-4" /> EXPORT CSV
+              <Download className="w-4 h-4" /> Export CSV
             </button>
 
             <button
               onClick={loadAuditLogs}
-              className="flex items-center gap-[8px] px-[20px] py-[12px] rounded-[12px] font-[700] text-[13px] uppercase tracking-wider transition-all duration-200"
-              style={{ background: "rgba(255,255,255,0.03)", color: "#D4D4D8", border: "1px solid rgba(255,255,255,0.1)" }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "rgba(255,138,0,0.1)";
-                e.currentTarget.style.borderColor = "rgba(255,138,0,0.4)";
-                e.currentTarget.style.color = "#FF9D1A";
-                e.currentTarget.style.boxShadow = "0 0 15px rgba(255,138,0,0.15)";
-                e.currentTarget.style.transform = "translateY(-1px)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(255,255,255,0.03)";
-                e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)";
-                e.currentTarget.style.color = "#D4D4D8";
-                e.currentTarget.style.boxShadow = "none";
-                e.currentTarget.style.transform = "none";
-              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)] font-semibold text-[13px] shadow-sm transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> REFRESH
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh
             </button>
           </div>
         </div>
 
         {/* Filter Bar */}
-        <div className="flex flex-col lg:flex-row items-center gap-[24px]">
+        <div className="flex flex-col lg:flex-row items-center gap-4">
           {/* Search Field */}
-          <div 
-            className="flex-1 w-full flex items-center gap-[12px] px-[20px] py-[16px] rounded-[16px] transition-all duration-300 group"
-            style={{
-              background: "rgba(10, 10, 10, 0.72)",
-              backdropFilter: "blur(18px)",
-              border: "1px solid rgba(255, 255, 255, 0.1)",
-              boxShadow: "0 5px 20px rgba(0,0,0,0.4)"
-            }}
-            onFocus={(e) => {
-              e.currentTarget.style.borderColor = "rgba(255,138,0,0.5)";
-              e.currentTarget.style.boxShadow = "0 0 20px rgba(255,138,0,0.15)";
-            }}
-            onBlur={(e) => {
-              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.1)";
-              e.currentTarget.style.boxShadow = "0 5px 20px rgba(0,0,0,0.4)";
-            }}
-          >
-            <Search className="w-5 h-5 text-[#FF8A00] drop-shadow-[0_0_5px_rgba(255,138,0,0.6)]" />
+          <div className="flex-1 w-full flex items-center gap-2.5 px-4 py-2.5 bg-white border border-[var(--border)] rounded-xl shadow-sm focus-within:border-[var(--blue)] transition-all">
+            <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search action, actor ID, or resource..."
-              className="bg-transparent border-none text-[#F5F5F5] font-['Inter',sans-serif] text-[14px] w-full focus:outline-none placeholder:text-[#6B7280]"
+              className="bg-transparent border-none text-[var(--text)] text-[13px] w-full focus:outline-none placeholder:text-[var(--text-faint)]"
             />
           </div>
 
           {/* Filter Controls */}
-          <div 
-            className="flex items-center gap-[12px] px-[24px] py-[14px] rounded-[16px] w-full lg:w-auto overflow-x-auto custom-scrollbar"
-            style={{
-              background: "rgba(10, 10, 10, 0.72)",
-              backdropFilter: "blur(18px)",
-              border: "1px solid rgba(255, 255, 255, 0.08)",
-            }}
-          >
-            <div className="flex items-center gap-[8px] mr-[8px]">
-              <Filter className="w-4 h-4 text-[#FF8A00]" />
-              <span className="text-[12px] text-white font-[700] uppercase tracking-wider">Filter:</span>
+          <div className="flex items-center gap-2 px-3 py-2 bg-white border border-[var(--border)] rounded-xl shadow-sm w-full lg:w-auto overflow-x-auto">
+            <div className="flex items-center gap-1.5 px-2">
+              <Filter className="w-4 h-4 text-[var(--blue)]" />
+              <span className="text-[12px] text-[var(--text-muted)] font-semibold uppercase tracking-wider">Filter:</span>
             </div>
             {(["ALL", "ALERT", "DOCUMENT", "REPORT", "USER"] as const).map((category) => {
               const isActive = actionFilter === category;
@@ -218,38 +154,11 @@ export const AuditPage: React.FC = () => {
                 <button
                   key={category}
                   onClick={() => setActionFilter(category)}
-                  className="px-[16px] py-[8px] rounded-[8px] text-[11px] font-[700] uppercase tracking-wider transition-all duration-200 shrink-0"
-                  style={
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors shrink-0 cursor-pointer ${
                     isActive
-                      ? {
-                          background: "rgba(255, 138, 0, 0.2)",
-                          color: "#FF9D1A",
-                          border: "1px solid rgba(255, 138, 0, 0.5)",
-                          boxShadow: "0 0 15px rgba(255, 138, 0, 0.2)"
-                        }
-                      : {
-                          background: "rgba(255, 255, 255, 0.03)",
-                          color: "#A1A1AA",
-                          border: "1px solid rgba(255, 255, 255, 0.08)",
-                          boxShadow: "none"
-                        }
-                  }
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = "rgba(255, 138, 0, 0.08)";
-                      e.currentTarget.style.borderColor = "rgba(255, 138, 0, 0.3)";
-                      e.currentTarget.style.color = "#FF9D1A";
-                      e.currentTarget.style.boxShadow = "0 0 10px rgba(255, 138, 0, 0.1)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
-                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
-                      e.currentTarget.style.color = "#A1A1AA";
-                      e.currentTarget.style.boxShadow = "none";
-                    }
-                  }}
+                      ? "bg-[var(--blue)] text-white shadow-sm"
+                      : "bg-white border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
+                  }`}
                 >
                   {category}
                 </button>
@@ -259,68 +168,42 @@ export const AuditPage: React.FC = () => {
         </div>
 
         {/* Audit Log Table Container */}
-        <div 
-          className="rounded-[20px] overflow-hidden flex flex-col transition-all duration-300 group relative"
-          style={{
-            background: "rgba(10, 10, 10, 0.72)",
-            backdropFilter: "blur(20px)",
-            WebkitBackdropFilter: "blur(20px)",
-            border: "1px solid rgba(255, 138, 0, 0.25)",
-            boxShadow: "0 10px 40px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,138,0,0.05)"
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = "rgba(255, 138, 0, 0.4)";
-            e.currentTarget.style.boxShadow = "0 15px 50px rgba(0,0,0,0.5), 0 0 30px rgba(255,138,0,0.08), inset 0 0 30px rgba(255,138,0,0.08)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = "rgba(255, 138, 0, 0.25)";
-            e.currentTarget.style.boxShadow = "0 10px 40px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,138,0,0.05)";
-          }}
-        >
+        <div className="bg-white border border-[var(--border)] rounded-xl shadow-sm overflow-hidden flex flex-col">
           {/* Header Row */}
-          <div className="p-[24px] border-b border-[rgba(255,138,0,0.15)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <span className="text-[14px] font-[700] text-white font-['Space_Grotesk',sans-serif] uppercase tracking-wider">
-              Audit Records <span className="text-[#FF9D1A]">({filteredEvents.length} shown)</span>
+          <div className="px-6 py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--surface-2)]">
+            <span className="text-[14px] font-bold text-[var(--navy)]">
+              Audit Records <span className="text-[var(--blue)]">({filteredEvents.length} shown)</span>
             </span>
-            <span 
-              className="text-[11px] px-[10px] py-[4px] rounded-[6px] font-[700] uppercase tracking-wider flex items-center gap-1.5"
-              style={{ background: "rgba(16,185,129,0.05)", color: "#34D399", border: "1px solid rgba(16,185,129,0.2)" }}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" /> DB RLS Policy: UPDATE & DELETE Blocked
+            <span className="text-[11px] px-2.5 py-1 rounded-md font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> DB RLS Policy: UPDATE &amp; DELETE Blocked
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[1000px]">
               <thead>
-                <tr className="border-b border-[rgba(255,255,255,0.05)] bg-[rgba(0,0,0,0.2)]">
-                  <th className="p-[16px] w-[40px]"></th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">AUDIT ID</th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">TIMESTAMP</th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">ACTOR</th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">ROLE</th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">ACTION</th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">RESOURCE</th>
-                  <th className="p-[16px] text-[11px] font-[700] text-[#A1A1AA] uppercase tracking-widest font-mono">WELL ID</th>
+                <tr className="border-b border-[var(--border)] bg-slate-50/80">
+                  <th className="p-3.5 w-10"></th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">AUDIT ID</th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">TIMESTAMP</th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">ACTOR</th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">ROLE</th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">ACTION</th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">RESOURCE</th>
+                  <th className="p-3.5 text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider font-mono">WELL ID</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(255,255,255,0.03)] font-mono text-[12px]">
+              <tbody className="divide-y divide-[var(--border)] text-[12.5px]">
                 {filteredEvents.length === 0 && !loading && (
                   <tr>
-                    <td colSpan={8} className="p-[80px]">
-                      <div className="flex flex-col items-center justify-center space-y-[20px]">
-                        <div className="relative flex items-center justify-center">
-                          <div className="absolute inset-0 bg-[#FF8A00] opacity-[0.05] blur-[40px] rounded-full"></div>
-                          <div 
-                            className="w-[80px] h-[80px] rounded-full flex items-center justify-center border relative z-10"
-                            style={{ background: "rgba(255,138,0,0.05)", borderColor: "rgba(255,138,0,0.3)", boxShadow: "0 0 30px rgba(255,138,0,0.15), inset 0 0 20px rgba(255,138,0,0.05)" }}
-                          >
-                            <FileSearch className="w-[32px] h-[32px] text-[#FF9D1A] drop-shadow-[0_0_8px_rgba(255,157,26,0.6)]" strokeWidth={1.5} />
-                          </div>
+                    <td colSpan={8} className="p-12 text-center">
+                      <div className="flex flex-col items-center justify-center space-y-3">
+                        <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200">
+                          <FileSearch className="w-6 h-6 text-slate-400" />
                         </div>
-                        <div className="text-center space-y-[8px]">
-                          <div className="text-[18px] font-[700] text-white font-sans tracking-wide">No operational audit events found</div>
-                          <div className="text-[13px] text-[#6B7280] font-sans">No events match the current filters.</div>
+                        <div>
+                          <div className="text-[15px] font-semibold text-[var(--text)]">No operational audit events found</div>
+                          <div className="text-[13px] text-[var(--text-muted)]">No events match the current filters.</div>
                         </div>
                       </div>
                     </td>
@@ -332,67 +215,60 @@ export const AuditPage: React.FC = () => {
                     <React.Fragment key={evt.audit_id}>
                       <tr
                         onClick={() => toggleExpand(evt.audit_id)}
-                        className="cursor-pointer transition-all duration-200 group"
-                        style={{ background: "transparent" }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "rgba(255,138,0,0.03)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "transparent";
-                        }}
+                        className="hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
                       >
-                        <td className="p-[16px]">
-                          <div className="w-[24px] h-[24px] rounded-[6px] flex items-center justify-center border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.03)] group-hover:border-[#FF8A00] group-hover:text-[#FF8A00] transition-colors">
-                            {isExpanded ? <ChevronDown className="w-4 h-4 text-[#FF9D1A]" /> : <ChevronRight className="w-4 h-4 text-[#A1A1AA]" />}
+                        <td className="p-3.5">
+                          <div className="w-6 h-6 rounded flex items-center justify-center border border-[var(--border)] bg-white">
+                            {isExpanded ? <ChevronDown className="w-3.5 h-3.5 text-[var(--blue)]" /> : <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
                           </div>
                         </td>
-                        <td className="p-[16px] font-[700] text-[#FF9D1A] tracking-wider">{evt.audit_id}</td>
-                        <td className="p-[16px] text-[#D4D4D8]">{new Date(evt.timestamp).toLocaleString()}</td>
-                        <td className="p-[16px] text-white font-[700]">{evt.actor_id}</td>
-                        <td className="p-[16px]">
-                          <span className="px-[8px] py-[4px] rounded-[6px] bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] text-[#D4D4D8] font-[700] text-[10px] uppercase tracking-wider">
+                        <td className="p-3.5 font-mono font-semibold text-[var(--blue)]">{evt.audit_id}</td>
+                        <td className="p-3.5 text-[var(--text-muted)] font-mono">{new Date(evt.timestamp).toLocaleString()}</td>
+                        <td className="p-3.5 text-[var(--text)] font-semibold">{evt.actor_id}</td>
+                        <td className="p-3.5">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px] uppercase font-mono">
                             {evt.actor_role || "SYSTEM"}
                           </span>
                         </td>
-                        <td className="p-[16px]">
-                          <span className={`px-[8px] py-[4px] rounded-[6px] text-[10px] font-[700] uppercase tracking-wider border ${getActionBadgeStyle(evt.action)}`}>
+                        <td className="p-3.5">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border font-mono ${getActionBadgeStyle(evt.action)}`}>
                             {evt.action}
                           </span>
                         </td>
-                        <td className="p-[16px] text-[#A1A1AA]">{evt.resource_type}:{evt.resource_id}</td>
-                        <td className="p-[16px] text-white font-[700]">{evt.well_id || "N/A"}</td>
+                        <td className="p-3.5 text-[var(--text-muted)] font-mono">{evt.resource_type}:{evt.resource_id}</td>
+                        <td className="p-3.5 text-[var(--navy)] font-semibold">{evt.well_id || "N/A"}</td>
                       </tr>
 
                       {/* State Diff & Payload Inspector */}
                       {isExpanded && (
-                        <tr style={{ background: "rgba(0,0,0,0.4)" }} className="border-b border-[rgba(255,138,0,0.15)]">
-                          <td colSpan={8} className="p-[24px]">
-                            <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.05)] pb-[12px] mb-[16px]">
-                              <span className="text-[12px] font-[700] text-[#E2E2E2] uppercase tracking-widest font-sans flex items-center gap-[8px]">
-                                <FileSearch className="w-4 h-4 text-[#FF8A00]" />
-                                Payload & State Diff Inspector <span className="text-[#A1A1AA]">({evt.audit_id})</span>
+                        <tr className="bg-slate-50 border-b border-[var(--border)]">
+                          <td colSpan={8} className="p-5">
+                            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2 mb-3">
+                              <span className="text-[12px] font-bold text-[var(--navy)] uppercase tracking-wider flex items-center gap-2 font-mono">
+                                <FileSearch className="w-4 h-4 text-[var(--blue)]" />
+                                Payload &amp; State Diff Inspector <span className="text-[var(--text-muted)]">({evt.audit_id})</span>
                               </span>
-                              <span className="text-[10px] text-[#6B7280] uppercase tracking-widest">Organization: {evt.organization_id}</span>
+                              <span className="text-[11px] text-[var(--text-muted)] font-mono">Organization: {evt.organization_id}</span>
                             </div>
 
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-[16px]">
-                              <div className="p-[16px] rounded-[12px] border border-[rgba(255,255,255,0.05)] bg-[rgba(5,5,5,0.6)] backdrop-blur-md">
-                                <span className="text-[10px] text-[#A1A1AA] font-[700] block uppercase tracking-widest mb-[12px]">BEFORE STATE</span>
-                                <pre className="text-[11px] text-[#D4D4D8] overflow-x-auto custom-scrollbar">
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 font-mono">
+                              <div className="p-3.5 rounded-lg border border-slate-200 bg-white">
+                                <span className="text-[10px] text-slate-500 font-bold block uppercase tracking-wider mb-2">BEFORE STATE</span>
+                                <pre className="text-[11px] text-slate-800 overflow-x-auto">
                                   {evt.before_state ? JSON.stringify(evt.before_state, null, 2) : "None (New Creation)"}
                                 </pre>
                               </div>
 
-                              <div className="p-[16px] rounded-[12px] border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.05)] backdrop-blur-md shadow-[inset_0_0_20px_rgba(16,185,129,0.02)]">
-                                <span className="text-[10px] text-[#34D399] font-[700] block uppercase tracking-widest mb-[12px] drop-shadow-sm">AFTER STATE</span>
-                                <pre className="text-[11px] text-[#D4D4D8] overflow-x-auto custom-scrollbar">
+                              <div className="p-3.5 rounded-lg border border-emerald-200 bg-emerald-50/50">
+                                <span className="text-[10px] text-emerald-700 font-bold block uppercase tracking-wider mb-2">AFTER STATE</span>
+                                <pre className="text-[11px] text-emerald-900 overflow-x-auto">
                                   {evt.after_state ? JSON.stringify(evt.after_state, null, 2) : "Recorded Action"}
                                 </pre>
                               </div>
 
-                              <div className="p-[16px] rounded-[12px] border border-[rgba(255,138,0,0.2)] bg-[rgba(255,138,0,0.05)] backdrop-blur-md shadow-[inset_0_0_20px_rgba(255,138,0,0.02)]">
-                                <span className="text-[10px] text-[#FF9D1A] font-[700] block uppercase tracking-widest mb-[12px] drop-shadow-sm">EVENT PAYLOAD METADATA</span>
-                                <pre className="text-[11px] text-[#D4D4D8] overflow-x-auto custom-scrollbar">
+                              <div className="p-3.5 rounded-lg border border-blue-200 bg-blue-50/50">
+                                <span className="text-[10px] text-blue-700 font-bold block uppercase tracking-wider mb-2">EVENT PAYLOAD METADATA</span>
+                                <pre className="text-[11px] text-blue-900 overflow-x-auto">
                                   {evt.payload ? JSON.stringify(evt.payload, null, 2) : "{}"}
                                 </pre>
                               </div>
@@ -411,3 +287,4 @@ export const AuditPage: React.FC = () => {
     </div>
   );
 };
+
