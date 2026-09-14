@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { Mail, Lock, ArrowRight, ShieldCheck, BarChart3, Users, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { getDeviceDefaultRoute } from "../utils/device";
 
 type Mode = "LOGIN" | "SIGNUP" | "FORGOT";
 
@@ -9,7 +10,8 @@ export const DemoLoginPage: React.FC = () => {
   const { status, login, signUp, resetPassword } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as any)?.from?.pathname || "/dashboard";
+  const defaultTarget = getDeviceDefaultRoute();
+  const from = (location.state as any)?.from?.pathname || defaultTarget;
 
   const [mode, setMode] = useState<Mode>("LOGIN");
   const [email, setEmail] = useState("jayanthjay751@gmail.com");
