@@ -116,11 +116,8 @@ export const AlertsPage: React.FC = () => {
             <Bell className="w-3.5 h-3.5" /> Operations Record &amp; Safety
           </div>
           <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
-            Alerts &amp; Incident Dispatch
+            Alert &amp; Incident Management
           </h1>
-          <p className="text-[14px] text-[var(--text-muted)] mt-1">
-            Real-time severity classification, acknowledgment workflow &amp; audit tracking for {selectedWell || "all active wells"}.
-          </p>
         </div>
 
         <button

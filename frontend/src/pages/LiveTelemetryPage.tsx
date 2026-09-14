@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Play, Pause, RotateCcw, Plus } from "lucide-react";
+import { Play, Pause, RotateCcw, Plus, Drill } from "lucide-react";
 import { useActiveWell } from "../context/ActiveWellContext";
 import { useDrillingSimulation, riskKey } from "../live3d/useDrillingSimulation";
 import { DrillWellImage } from "../live3d/DrillWellImage";
@@ -19,7 +19,7 @@ import type { HistoricalRisk } from "../live3d/drillingModel";
  */
 export const LiveTelemetryPage: React.FC = () => {
   const sim = useDrillingSimulation();
-  const { telemetry, depthRef, playing, speed, history, risks, activeRisk, addressedIds } = sim;
+  const { telemetry, playing, speed, history, risks, activeRisk, addressedIds } = sim;
   const { selectedWell } = useActiveWell();
   // Historical offset-well panel opened by "Address" — holds its own copy of the
   // risk so it stays open even after the alert clears (addressing dismisses it).
@@ -30,12 +30,16 @@ export const LiveTelemetryPage: React.FC = () => {
 
   return (
     <div className="min-h-[calc(100vh-6rem)] bg-[var(--bg)]">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-4 space-y-4">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
 
         {/* ── TOP: heading + well info + controls ── */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 text-[#1478C9]">
+              <Drill className="w-3.5 h-3.5" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em]">Well Overview</span>
+            </div>
+            <div className="flex items-center gap-3 mt-1">
               <h1 className="font-headline text-[30px] sm:text-[34px] font-bold text-[var(--navy)] leading-none">Live Telemetry</h1>
               <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 oris-pulse" />
@@ -71,14 +75,25 @@ export const LiveTelemetryPage: React.FC = () => {
             </button>
           </div>
         </div>
+      </div>
 
-        {/* ── HERO ROW: large 3D visualization + live parameters — same height, ~55/45 split ── */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          {/* 3D well visualization (hero) — stretches to match the parameters panel's height */}
-          <section className="xl:col-span-7 bg-white border border-[var(--border)] rounded-xl shadow-[0_1px_2px_rgba(16,32,58,0.04)] overflow-hidden min-h-[420px]">
-            <div className="relative w-full h-full">
+      {/* ── HERO: light-blue 3D environment housing the well visualization + live parameters ──
+           Spans the FULL page width (breaks out of the padded content column above/below) so
+           the sky-blue backdrop reaches both edges of the site — the well's own atmosphere and
+           the telemetry cards sit directly on it, reading as a 3D scene, not a screenshot in a box. */}
+      <section
+        className="w-full mt-4"
+        style={{ background: "linear-gradient(160deg, #EAF5FF 0%, #DCEEFF 100%)" }}
+      >
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-7">
+            {/* 3D well visualization — stretches to match the parameters column's height */}
+            <div
+              className="xl:col-span-7 relative rounded-2xl overflow-hidden min-h-[440px]"
+              style={{ boxShadow: "0 40px 70px -30px rgba(6,59,115,0.45)" }}
+            >
               <DrillWellImage
-                depthRef={depthRef}
+                depth={telemetry.currentDepth}
                 risks={risks}
                 addressedIds={addressedIds}
               />
@@ -93,14 +108,16 @@ export const LiveTelemetryPage: React.FC = () => {
                 />
               )}
             </div>
-          </section>
 
-          {/* Live drilling parameters — establishes the row's height; the 3D panel stretches to match */}
-          <div className="xl:col-span-5">
-            <LiveParametersPanel telemetry={telemetry} history={history} playing={playing} />
+            {/* Live drilling parameters — white metric cards floating on the same light-blue backdrop */}
+            <div className="xl:col-span-5">
+              <LiveParametersPanel telemetry={telemetry} history={history} playing={playing} />
+            </div>
           </div>
         </div>
+      </section>
 
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-4 space-y-4">
         {/* ── Parameter trends vs measured depth ── */}
         <section>
           <div className="flex items-center gap-2 mb-3">

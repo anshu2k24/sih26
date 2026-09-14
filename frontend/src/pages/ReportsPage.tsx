@@ -82,11 +82,8 @@ export const ReportsPage: React.FC = () => {
             <FileCheck className="w-3.5 h-3.5" /> Records &amp; Shift Handover
           </div>
           <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
-            Operational Reports &amp; Handover Console
+            Reports &amp; Shift Handover
           </h1>
-          <p className="text-[14px] text-[var(--text-muted)] mt-1">
-            Generate Equinor Volve provenanced Daily Drilling Reports (DDR), shift handover documentation &amp; incident summaries for {selectedWell || "active well"}.
-          </p>
         </div>
 
         <button

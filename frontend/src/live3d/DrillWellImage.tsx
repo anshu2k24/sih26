@@ -1,13 +1,18 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TARGET_DEPTH, riskColor, type HistoricalRisk } from "./drillingModel";
 import { riskKey } from "./useDrillingSimulation";
 
 /**
  * Image-based well visualization. Uses the realistic "3d well no rod" geological
  * cutaway as the backdrop and overlays the FUNCTIONING drill: the string extends
- * from the surface down to `depthRef` (updated every frame — no React re-render,
- * same depth logic/cadence as before), with the tracking depth pill, fixed depth
- * scale, target depth and historical risk markers.
+ * from the surface down to `depth` (the real, reactive measured depth from the
+ * live telemetry stream), with the tracking depth pill, fixed depth scale,
+ * target depth and historical risk markers.
+ *
+ * Positioning is driven directly by React state (not an independent
+ * requestAnimationFrame loop) so it updates in lockstep with every real
+ * telemetry sample and can never silently stall — a CSS transition on
+ * top/height provides the glide between samples instead.
  *
  * The stage fills the ENTIRE container (no letterboxing / side margins) using a
  * manually-computed "cover" crop: the square source image is scaled up until it
@@ -160,20 +165,13 @@ const DrillBitVisual: React.FC = () => (
 );
 
 export const DrillWellImage: React.FC<{
-  depthRef: React.MutableRefObject<number>;
+  depth: number;
   risks: HistoricalRisk[];
   addressedIds: Set<string>;
-}> = ({ depthRef, risks, addressedIds }) => {
+}> = ({ depth, risks, addressedIds }) => {
   const stageRef = useRef<HTMLDivElement>(null);
-  const stringRef = useRef<HTMLDivElement>(null);
-  const bitBoxRef = useRef<HTMLDivElement>(null);
-  const pillRef = useRef<HTMLDivElement>(null);
-  const pillTextRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [cover, setCover] = useState<Cover>({ scale: 1, offsetX: 0, offsetY: 0, cw: 0, ch: 0 });
-  const coverRef = useRef(cover);
-
-  useEffect(() => { coverRef.current = cover; }, [cover]);
 
   // Recompute the cover-crop transform whenever the panel resizes.
   useLayoutEffect(() => {
@@ -189,33 +187,15 @@ export const DrillWellImage: React.FC<{
     return () => ro.disconnect();
   }, []);
 
-  // Depth-driven animation — SAME rAF loop, SAME depthRef read every frame,
-  // SAME yFrac mapping as before. Only the coordinate system (px via the
-  // cover transform) changed; the drilling logic itself is untouched.
-  const lastText = useRef(0);
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      const c = coverRef.current;
-      if (c.cw) {
-        const depth = depthRef.current;
-        const yf = yFrac(depth);
-        const topPx = c.offsetY + Y_TOP * NATURAL_SIZE * c.scale;
-        const curYPx = c.offsetY + yf * NATURAL_SIZE * c.scale;
-        if (stringRef.current) stringRef.current.style.height = `${Math.max(0, curYPx - topPx)}px`;
-        if (bitBoxRef.current) bitBoxRef.current.style.top = `${curYPx - 1}px`; // 1px overlap → seamless
-        if (pillRef.current) pillRef.current.style.top = `${curYPx}px`;
-        const now = performance.now();
-        if (pillTextRef.current && now - lastText.current > 120) {
-          lastText.current = now;
-          pillTextRef.current.textContent = `${Math.round(depth).toLocaleString()} m`;
-        }
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [depthRef]);
+  // Depth-driven position — plain React state, recomputed on every render
+  // (i.e. every time a real telemetry sample moves `depth` forward). A CSS
+  // transition (see the `string`/`bitBox`/`pill` elements below) glides
+  // between samples instead of relying on a frame-loop that browsers can
+  // pause/throttle for backgrounded or occluded tabs.
+  const yf = yFrac(depth);
+  const topPx = cover.offsetY + Y_TOP * NATURAL_SIZE * cover.scale;
+  const curYPx = cover.offsetY + yf * NATURAL_SIZE * cover.scale;
+  const stringHeightPx = Math.max(0, curYPx - topPx);
 
   const ticks = useMemo(() => {
     const t: number[] = [];
@@ -248,34 +228,36 @@ export const DrillWellImage: React.FC<{
 
           {/* drilled string in the wellbore (metallic) — top/height alone are depth-driven */}
           <div
-            ref={stringRef}
             className="absolute z-10 pointer-events-none"
             style={{
-              left: xPx, width: stringWidthPx, top: stringTopPx,
+              left: xPx, width: stringWidthPx, top: stringTopPx, height: stringHeightPx,
               transform: "translateX(-50%)", borderRadius: 2,
               background: "linear-gradient(90deg,#6b7482 0%,#aeb8c2 24%,#eef2f6 47%,#c7d0d8 63%,#7d8794 100%)",
               boxShadow: "0 0 5px rgba(0,0,0,0.45)",
+              transition: "height 0.6s linear",
             }}
           />
 
           {/* drill bit — steel collar + gold multi-cone body, attached seamlessly to the string */}
           <div
-            ref={bitBoxRef}
             className="absolute z-10 pointer-events-none"
-            style={{ left: xPx, width: bitWidthPx, height: bitHeightPx, transform: "translateX(-50%)" }}
+            style={{
+              left: xPx, width: bitWidthPx, height: bitHeightPx, top: curYPx - 1, // 1px overlap → seamless
+              transform: "translateX(-50%)", transition: "top 0.6s linear",
+            }}
           >
             <DrillBitVisual />
           </div>
 
           {/* current-depth pill — tracks the bit */}
-          <div ref={pillRef} className="absolute z-20 pointer-events-none" style={{ left: xPx }}>
+          <div className="absolute z-20 pointer-events-none" style={{ left: xPx, top: curYPx, transition: "top 0.6s linear" }}>
             <div style={{
               position: "absolute", transform: "translate(calc(-100% - 16px), -50%)", whiteSpace: "nowrap",
               background: "#1d4ed8", color: "#fff", padding: "4px 11px", borderRadius: 9,
               boxShadow: "0 4px 14px rgba(29,78,216,0.4)", textAlign: "center", fontVariantNumeric: "tabular-nums",
             }}>
               <div style={{ fontSize: 8.5, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.85 }}>Current Depth</div>
-              <div ref={pillTextRef} style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.1 }}>0 m</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.1 }}>{Math.round(depth).toLocaleString()} m</div>
             </div>
           </div>
 
@@ -325,7 +307,10 @@ export const DrillWellImage: React.FC<{
                   <span style={{ color: "#94a3b8", fontWeight: 500 }}>({r.wellId})</span>
                 </div>
                 {isHover && (
-                  <div className="absolute left-1/2 top-1/2 z-40" style={{ marginLeft: 16, marginTop: 10, width: 230, background: "#0f2a4a", color: "#fff", borderRadius: 10, padding: "12px 14px", boxShadow: "0 16px 40px rgba(0,0,0,0.45)", fontSize: 12 }}>
+                  // Anchored to the LEFT of the dot (mirrors the Current Depth pill's
+                  // pattern) so it opens into the clear space beside the depth scale
+                  // instead of over the well/other risk labels on the right.
+                  <div className="absolute left-1/2 top-1/2 z-40" style={{ transform: "translate(calc(-100% - 16px), -50%)", width: 230, background: "#0f2a4a", color: "#fff", borderRadius: 10, padding: "12px 14px", boxShadow: "0 16px 40px rgba(0,0,0,0.45)", fontSize: 12 }}>
                     <div style={{ fontSize: 10, letterSpacing: 1, textTransform: "uppercase", color: "#93c5fd", fontWeight: 700, marginBottom: 8 }}>Historical Well Information</div>
                     <Row k="Well Name" v={r.wellId} />
                     <Row k="Issue" v={r.label} />

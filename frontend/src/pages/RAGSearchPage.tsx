@@ -397,11 +397,8 @@ export const RAGSearchPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
           <div>
             <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight">
-              RAG INTELLIGENT SEARCH &amp; QA
+              Intelligent Document Search
             </h1>
-            <p className="text-[13px] text-[var(--text-muted)] mt-1">
-              Verified well documents only • Hybrid semantic vector + keyword retrieval engine
-            </p>
           </div>
           <div className="flex items-center gap-3">
             <HealthBadge health={health} />

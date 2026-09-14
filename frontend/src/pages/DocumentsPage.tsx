@@ -534,7 +534,7 @@ export const DocumentsPage: React.FC = () => {
               <span className="text-xs text-[var(--text-muted)]">• Unified OCR, Ingestion &amp; RAG</span>
             </div>
             <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight flex items-center gap-2.5">
-              DOCUMENTS REPOSITORY
+              Document Repository
             </h1>
           </div>
 

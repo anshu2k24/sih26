@@ -154,11 +154,8 @@ export const WellsPage: React.FC = () => {
               ORIS Asset Registry · Licence PL 046
             </div>
             <h1 className="font-headline text-[32px] sm:text-[38px] font-bold text-[var(--navy)] leading-none">
-              Wells &amp; Field Asset Inventory
+              Well Inventory &amp; Asset Management
             </h1>
-            <p className="text-[14px] text-[var(--text-muted)] mt-1.5 max-w-2xl">
-              Comprehensive directory of all {wells.length || "—"} Equinor Volve wellbores, platform slot assignments, geodetic coordinates, and real-time streaming telemetry.
-            </p>
           </div>
 
           {/* Active Well Status Pill & Stream Controller */}

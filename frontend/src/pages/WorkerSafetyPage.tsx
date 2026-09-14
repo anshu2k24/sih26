@@ -285,11 +285,8 @@ export function WorkerSafetyPage() {
             <HardHat className="w-3.5 h-3.5" /> Worker Safety &amp; Hardware Gateway
           </div>
           <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
-            Mobile Safety Console
+            Worker Safety &amp; Communications Console
           </h1>
-          <p className="text-[14px] text-[var(--text-muted)] mt-1">
-            Real-time hazard notifications, Web Bluetooth (BLE) rig floor node pairing, audio alarms &amp; safety acknowledgments.
-          </p>
         </div>
 
         {/* Status badges */}

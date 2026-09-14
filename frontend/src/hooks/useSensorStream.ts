@@ -36,6 +36,13 @@ export function useSensorStream(selectedWell: string) {
   const reconnectTimerRef = useRef<number | null>(null);
   // Tracks whether the user explicitly paused — prevents loadInitialState race from overwriting it
   const userPausedRef = useRef<boolean>(false);
+  // Liveness watchdog: a WebSocket can go silently dead (e.g. the backend process
+  // restarts without sending a clean close frame) without ever firing onclose/onerror,
+  // leaving the UI showing a frozen depth even though nothing is "paused". Track the
+  // last time ANY message arrived and force a reconnect if it goes stale while we
+  // believe we should be actively streaming.
+  const lastMessageAtRef = useRef<number>(Date.now());
+  const isStreamingRef = useRef<boolean>(false);
 
   // Fetch initial REST state and history on well change (no streaming status — that comes from WS onopen)
   const loadInitialState = useCallback(async (wellId: string) => {
@@ -62,6 +69,10 @@ export function useSensorStream(selectedWell: string) {
       setHistory([]);
     }
   }, []);
+
+  useEffect(() => {
+    isStreamingRef.current = isStreaming;
+  }, [isStreaming]);
 
   useEffect(() => {
     let isSubscribed = true;
@@ -127,9 +138,11 @@ export function useSensorStream(selectedWell: string) {
       isIntentionalClose = false;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
+      lastMessageAtRef.current = Date.now(); // don't judge staleness before this socket has had a chance
 
       ws.onopen = () => {
         if (!isSubscribed) return;
+        lastMessageAtRef.current = Date.now();
         // Don't auto-start if the user explicitly paused (survives page refresh via sessionStorage)
         const isPersistentlyPaused = sessionStorage.getItem('ertmac_stream_paused') === '1';
         if (userPausedRef.current || isPersistentlyPaused) {
@@ -139,14 +152,19 @@ export function useSensorStream(selectedWell: string) {
         }
         console.log(`[WebSocket] Connected for well '${selectedWell}'`);
         setStatus("LIVE");
-        // Auto-start stream immediately on connect — no button click required
-        startStreamApi(selectedWell).then((ok) => {
+        // Auto-start stream immediately on connect — no button click required.
+        // Explicitly pin speed to the default (1x) rather than omitting it: the
+        // backend's stream client keeps whatever speed a previous session last
+        // set, so leaving this blank silently inherited a stale (often 50x)
+        // speed on every fresh connect/reload instead of the intended default.
+        startStreamApi(selectedWell, 1).then((ok) => {
           if (ok && isSubscribed && !userPausedRef.current) setIsStreaming(true);
         }).catch(() => {});
       };
 
       ws.onmessage = (event) => {
         if (!isSubscribed) return;
+        lastMessageAtRef.current = Date.now();
         try {
           const msg: WSEventMessage = JSON.parse(event.data);
 
@@ -198,6 +216,16 @@ export function useSensorStream(selectedWell: string) {
             if (msg.data.status) {
               setStatus(msg.data.status === "PAUSED" ? "STREAM DISCONNECTED" : "LIVE");
             }
+            // Reset (and any other explicit state push) carries the authoritative
+            // md/sample count — apply it so the UI reflects it immediately instead
+            // of waiting for the next sensor_update (which won't arrive until the
+            // user clicks Start Drilling again after a reset).
+            if (typeof msg.data.current_md === "number") setCurrentMd(msg.data.current_md);
+            if (typeof msg.data.samples_received === "number") setSamplesReceived(msg.data.samples_received);
+            if (msg.data.current_md === 0) {
+              setLatestSensor(null);
+              setHistory([]);
+            }
           }
         } catch (err) {
           console.error("Error parsing WebSocket message:", err);
@@ -238,9 +266,20 @@ export function useSensorStream(selectedWell: string) {
 
     connectWebSocket();
 
+    // Liveness watchdog — see lastMessageAtRef declaration above. Runs independently
+    // of onclose/onerror, which never fire for a connection that goes silently dead
+    // (e.g. a backend restart that didn't send a clean close frame).
+    const watchdog = window.setInterval(() => {
+      if (isStreamingRef.current && Date.now() - lastMessageAtRef.current > 12000) {
+        console.warn("[WebSocket] No messages received in 12s while streaming — forcing reconnect.");
+        wsRef.current?.close(4000, "Stale connection watchdog");
+      }
+    }, 5000);
+
     return () => {
       isSubscribed = false;
       isIntentionalClose = true;
+      clearInterval(watchdog);
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;

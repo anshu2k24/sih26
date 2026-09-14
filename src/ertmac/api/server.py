@@ -447,6 +447,27 @@ def pause_stream_endpoint(
     return {"success": True, "message": "Stream paused", **res}
 
 
+@app.post("/api/stream/reset", tags=["Stream Control"])
+def reset_stream_endpoint(
+    state_mgr: ApplicationStateManager = Depends(get_app_state),
+):
+    """Resets the active well's drilling session back to the surface (MD=0, speed=1x)."""
+    target_well = state_mgr.stream_client.well_id or "15/9-F-15"
+    res = state_mgr.send_stream_command("reset")
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "PAUSED",
+            "is_streaming": False,
+            "speed": 1.0,
+            "well_id": target_well,
+            "current_md": 0.0,
+            "samples_received": 0,
+        }
+    })
+    return {"success": True, "message": "Stream reset", **res}
+
+
 @app.post("/api/stream/resume", tags=["Stream Control"])
 def resume_stream_endpoint(
     state_mgr: ApplicationStateManager = Depends(get_app_state),

@@ -166,6 +166,18 @@ export async function pauseStreamApi(): Promise<boolean> {
   }
 }
 
+export async function resetStreamApi(): Promise<boolean> {
+  try {
+    const res = await authFetch(`${API_BASE_URL}/api/stream/reset`, {
+      method: "POST",
+    });
+    return res.ok;
+  } catch (err) {
+    console.error("resetStreamApi error:", err);
+    return false;
+  }
+}
+
 export async function resumeStreamApi(): Promise<boolean> {
   try {
     const res = await authFetch(`${API_BASE_URL}/api/stream/resume`, {

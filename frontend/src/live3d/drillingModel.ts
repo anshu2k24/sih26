@@ -53,7 +53,7 @@ export interface Formation {
 // ── Simulation / feature configuration (not hardcoded into components) ──────
 export const TARGET_DEPTH = 4000;          // m
 /** Warn this many metres BEFORE reaching a historical risk depth. */
-export const RISK_WARNING_DISTANCE = 100;  // m
+export const RISK_WARNING_DISTANCE = 500;  // m
 /** Base drilling speed used by the simulator (m/s of screen time at 1×). */
 export const SIM_BASE_MPS = 22;            // reaches 4000 m in ~3 min at 1×
 

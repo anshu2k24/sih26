@@ -25,9 +25,7 @@ export const DashboardPage: React.FC = () => {
       <LiveSnapshot />
 
       {/* 6 — Section launcher */}
-      <div className="max-w-[1400px] mx-auto px-6 pb-16">
-        <QuickAccess />
-      </div>
+      <QuickAccess />
     </div>
   );
 };

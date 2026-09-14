@@ -10,11 +10,8 @@ export const AnalyticsPage: React.FC = () => {
           Operational Analytics
         </div>
         <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
-          Drilling Parameters &amp; Trends
+          Drilling Analytics &amp; Trend Intelligence
         </h1>
-        <p className="text-[14px] text-[var(--text-muted)] mt-1">
-          Real-time drilling parameters and recent operational trends for the active well · demonstration data
-        </p>
       </div>
 
       <TelemetryGrid />
