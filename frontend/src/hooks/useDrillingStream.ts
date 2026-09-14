@@ -120,6 +120,12 @@ export function useDrillingStream({ wellId, onHighAlert }: UseDrillingStreamOpti
   const connect = useCallback(async () => {
     cleanupExistingSocket(false);
 
+    if (!wellId || !wellId.trim()) {
+      setLifecycle('IDLE');
+      setWsStatus('disconnected');
+      return;
+    }
+
     setLifecycle('CONNECTING');
     setWsStatus('connecting');
 

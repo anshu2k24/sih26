@@ -17,6 +17,14 @@ import { RAGSearchPage } from "./pages/RAGSearchPage";
 import { RiskPage } from "./pages/RiskPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 
+import { getDeviceDefaultRoute } from "./utils/device";
+
+/* Dynamic Root Redirect based on device type */
+function RootRedirect() {
+  const target = getDeviceDefaultRoute();
+  return <Navigate to={target} replace />;
+}
+
 /* Lightweight unauthorized view */
 function UnauthorizedView() {
   return (
@@ -46,7 +54,7 @@ export function App() {
 
             {/* Protected app (global top-nav shell) */}
             <Route element={<AppLayout />}>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<RootRedirect />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/live" element={<LiveTelemetryPage />} />
               <Route path="/map" element={<MapPage />} />
@@ -73,7 +81,7 @@ export function App() {
               <Route path="/sitemap" element={<PlaceholderPage title="Site Map" description="An overview of every section of the ORIS platform." />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<RootRedirect />} />
           </Routes>
           {/* Global ML anomaly toast notifications */}
           <ToastContainer />
