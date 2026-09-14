@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useActiveWell } from '../context/ActiveWellContext';
 import { useDrillingStream } from '../hooks/useDrillingStream';
 import { useBluetoothAlerts } from '../hooks/useBluetoothAlerts';
 import { ConnectionPanel } from '../components/worker-safety/ConnectionPanel';
@@ -45,6 +46,7 @@ function fmt(v: number | null | undefined, dec = 1) {
 
 export function WorkerSafetyPage() {
   const { user, profile, logout } = useAuth();
+  const { selectedWell: globalWell, setSelectedWell: setGlobalWell } = useActiveWell();
   const [activeAlert, setActiveAlert] = useState<DrillAlert | null>(null);
   const [alertHistory, setAlertHistory] = useState<DrillAlert[]>([]);
   const [tab, setTab] = useState<'status' | 'history'>('status');
@@ -52,9 +54,9 @@ export function WorkerSafetyPage() {
   const [selectedWell, setSelectedWell] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      return params.get('well') || '';
+      return params.get('well') || globalWell || '15/9-F-15';
     }
-    return '';
+    return globalWell || '15/9-F-15';
   });
   const [showBlePanel, setShowBlePanel] = useState(false);
   const alertQueueRef = useRef<DrillAlert[]>([]);
