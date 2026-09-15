@@ -333,12 +333,12 @@ export const NearbyWellsMap: React.FC<NearbyWellsMapProps> = ({
                 }`}
               >
                 {layerKey === "dark"
-                  ? "🌙 Dark"
+                  ? "Dark"
                   : layerKey === "osm"
-                  ? "🗺️ OSM"
+                  ? "OSM"
                   : layerKey === "ocean"
-                  ? "🌊 Ocean"
-                  : "🛰️ Satellite"}
+                  ? "Ocean"
+                  : "Satellite"}
               </button>
             ))}
           </div>
