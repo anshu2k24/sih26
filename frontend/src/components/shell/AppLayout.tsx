@@ -3,19 +3,24 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import { TopNav } from "./TopNav";
 import { Footer } from "./Footer";
+import { AskAIWidget } from "./AskAIWidget";
 import { useAuth } from "../../context/AuthContext";
 
 /**
  * Global shell: TopNav + routed content + footer, for every visitor —
  * signed in or not. TopNav itself hides authenticated-only nav/controls
- * and shows a Login button until signed in; the routed page content
- * (which assumes a real session) is swapped for a sign-in prompt here
- * rather than force-navigating away, so the site's shell stays visible.
+ * and shows a Login button until signed in.
+ *
+ * The Dashboard is the public landing page — it renders fully for guests
+ * so opening the site shows the real product, not an empty gate. Every
+ * other protected route (which assumes a real session and operator data)
+ * still shows a sign-in prompt in place of its content until logged in.
  */
 export const AppLayout: React.FC = () => {
   const { status } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const isPublicRoute = location.pathname === "/dashboard" || location.pathname === "/";
 
   if (status === "initializing") {
     return (
@@ -32,7 +37,7 @@ export const AppLayout: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       <TopNav />
       <main className="flex-1">
-        {status === "authenticated" ? (
+        {status === "authenticated" || isPublicRoute ? (
           <Outlet />
         ) : (
           <div className="min-h-[70vh] grid place-items-center px-6">
@@ -53,6 +58,7 @@ export const AppLayout: React.FC = () => {
         )}
       </main>
       <Footer />
+      <AskAIWidget />
     </div>
   );
 };

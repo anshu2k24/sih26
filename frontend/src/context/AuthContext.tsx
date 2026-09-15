@@ -161,19 +161,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // ── Initialize auth state on mount ──────────────────────────────────────
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      // No Supabase configured (local dev bypass) — restore the bypassed session
-      // from localStorage so a page refresh doesn't force a fresh login; only
-      // an explicit logout() clears it.
-      const stored = localStorage.getItem("oris_dev_bypass_profile");
-      if (stored) {
-        try {
-          setProfile(JSON.parse(stored));
-          setStatus("authenticated");
-          return;
-        } catch {
-          localStorage.removeItem("oris_dev_bypass_profile");
-        }
-      }
+      // No Supabase configured (local dev bypass) — every fresh load starts
+      // signed out, same as a real visitor hitting the site for the first
+      // time. The bypassed session still lives for the lifetime of this SPA
+      // instance (login() sets it in memory below) so client-side navigation
+      // after logging in stays authenticated; only a hard reload resets it.
+      localStorage.removeItem("oris_dev_bypass_profile");
       setStatus("unauthenticated");
       return;
     }
@@ -224,7 +217,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       if (!isSupabaseConfigured) {
         const devProfile = { ...DEV_PROFILE, email, full_name: email.split("@")[0] };
-        localStorage.setItem("oris_dev_bypass_profile", JSON.stringify(devProfile));
         setProfile(devProfile);
         setStatus("authenticated");
         return { error: null };
@@ -268,7 +260,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           role: role as UserRole,
           full_name: fullName || "New Operator",
         };
-        localStorage.setItem("oris_dev_bypass_profile", JSON.stringify(devProfile));
         setProfile(devProfile);
         setStatus("authenticated");
         return { error: null };
@@ -360,7 +351,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       await supabase.auth.signOut();
     } else {
       // Dev bypass logout
-      localStorage.removeItem("oris_dev_bypass_profile");
       setProfile(null);
       setStatus("unauthenticated");
     }

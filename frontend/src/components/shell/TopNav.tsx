@@ -7,32 +7,35 @@ import { useAuth } from "../../context/AuthContext";
 import { useActiveWell } from "../../context/ActiveWellContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
-/* ── Site-wide text size (A- / A / A+) — scales the root font-size so every
-   rem-based measurement across the app grows/shrinks together. Persisted so
+/* ── Site-wide zoom (A- / A / A+) — zooms the whole page (CSS `zoom`, not
+   just text) a little per click. A resets straight to 100%. Persisted so
    it survives a reload. ── */
-const TEXT_SIZE_STEPS = [87.5, 100, 112.5, 125] as const; // percent
-const TEXT_SIZE_KEY = "oris_text_size_step";
+const ZOOM_MIN = 70;
+const ZOOM_MAX = 150;
+const ZOOM_STEP = 10;
+const ZOOM_DEFAULT = 100;
+const ZOOM_KEY = "oris_zoom_pct";
 
-function applyTextSizeStep(step: number) {
-  document.documentElement.style.fontSize = `${TEXT_SIZE_STEPS[step]}%`;
+function applyZoom(pct: number) {
+  (document.documentElement.style as any).zoom = `${pct}%`;
 }
 
 function useTextSize() {
-  const [step, setStep] = useState<number>(() => {
-    const stored = Number(localStorage.getItem(TEXT_SIZE_KEY));
-    return Number.isFinite(stored) && stored >= 0 && stored < TEXT_SIZE_STEPS.length ? stored : 1;
+  const [pct, setPct] = useState<number>(() => {
+    const stored = Number(localStorage.getItem(ZOOM_KEY));
+    return Number.isFinite(stored) && stored >= ZOOM_MIN && stored <= ZOOM_MAX ? stored : ZOOM_DEFAULT;
   });
 
   useEffect(() => {
-    applyTextSizeStep(step);
-    localStorage.setItem(TEXT_SIZE_KEY, String(step));
-  }, [step]);
+    applyZoom(pct);
+    localStorage.setItem(ZOOM_KEY, String(pct));
+  }, [pct]);
 
   return {
-    step,
-    decrease: () => setStep((s) => Math.max(0, s - 1)),
-    reset: () => setStep(1),
-    increase: () => setStep((s) => Math.min(TEXT_SIZE_STEPS.length - 1, s + 1)),
+    pct,
+    decrease: () => setPct((p) => Math.max(ZOOM_MIN, p - ZOOM_STEP)),
+    reset: () => setPct(ZOOM_DEFAULT),
+    increase: () => setPct((p) => Math.min(ZOOM_MAX, p + ZOOM_STEP)),
   };
 }
 
@@ -48,7 +51,7 @@ function useClock() {
 
 const UtilityBar: React.FC = () => {
   const now = useClock();
-  const { step, decrease, reset, increase } = useTextSize();
+  const { pct, decrease, reset, increase } = useTextSize();
   const stamp = now.toLocaleString("en-IN", {
     day: "2-digit", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit", hour12: false,
@@ -60,11 +63,11 @@ const UtilityBar: React.FC = () => {
         <div className="flex items-center gap-4">
           <span className="text-white/80 font-mono">As on {stamp} IST</span>
           <span className="hidden md:flex items-center gap-2 text-white/60">
-            <button onClick={decrease} disabled={step === 0}
-              className="hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" title="Decrease text size">A-</button>
-            <button onClick={reset} className={"hover:text-white transition-colors cursor-pointer " + (step === 1 ? "text-white font-bold" : "")} title="Default text size">A</button>
-            <button onClick={increase} disabled={step === TEXT_SIZE_STEPS.length - 1}
-              className="hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" title="Increase text size">A+</button>
+            <button onClick={decrease} disabled={pct === ZOOM_MIN}
+              className="hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" title="Zoom out">A-</button>
+            <button onClick={reset} className={"hover:text-white transition-colors cursor-pointer " + (pct === ZOOM_DEFAULT ? "text-white font-bold" : "")} title="Reset zoom to 100%">A</button>
+            <button onClick={increase} disabled={pct === ZOOM_MAX}
+              className="hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" title="Zoom in">A+</button>
           </span>
         </div>
       </div>

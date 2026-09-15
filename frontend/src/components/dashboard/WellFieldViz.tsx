@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useActiveWell } from "../../context/ActiveWellContext";
+import { useAuth } from "../../context/AuthContext";
 
 /**
  * Interactive oil-field visualization.
@@ -35,6 +36,8 @@ const PLATFORM_SLOTS = [
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const WellFieldViz: React.FC = () => {
+  const { status } = useAuth();
+  const authed = status === "authenticated";
   const {
     wells,
     selectedWell,
@@ -284,7 +287,7 @@ export const WellFieldViz: React.FC = () => {
                     background: isCrit ? "#ef4444" : isSelected ? "#34d399" : "#10b981",
                   }}
                 />
-                <span className="font-mono">{w.id}</span>
+                {authed && <span className="font-mono">{w.id}</span>}
                 {isSelected && (
                   <span className="text-[8px] uppercase tracking-wider bg-emerald-500/30 text-emerald-200 px-1 py-0.2 rounded font-black">
                     ACTIVE
@@ -317,7 +320,7 @@ export const WellFieldViz: React.FC = () => {
         </div>
         <span className="w-px h-5 bg-white/10" />
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-mono text-white/70">{selectedWell}</span>
+          {authed && <span className="text-[11px] font-mono text-white/70">{selectedWell}</span>}
           <span className="text-[13px] font-bold tabular-nums">{currentMd > 0 ? currentMd.toFixed(1) : "3,000.0"}</span>
           <span className="text-[10px] text-white/50">m MD</span>
           <span className="text-[11px] text-emerald-400 ml-1">
@@ -348,10 +351,12 @@ export const WellFieldViz: React.FC = () => {
         {activeWell && (
           <>
             <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[13px] font-bold text-white tracking-wide font-mono">{activeWell.id}</span>
-                <div className="text-[10px] text-white/50 truncate max-w-[120px]">{activeWell.name}</div>
-              </div>
+              {authed && (
+                <div>
+                  <span className="text-[13px] font-bold text-white tracking-wide font-mono">{activeWell.id}</span>
+                  <div className="text-[10px] text-white/50 truncate max-w-[120px]">{activeWell.name}</div>
+                </div>
+              )}
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
                 style={activeWell.status === "critical"
                   ? { color: "#fca5a5", background: "rgba(239,68,68,0.18)", border: "1px solid rgba(239,68,68,0.4)" }
