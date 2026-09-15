@@ -3,7 +3,6 @@ import { HeroCarousel } from "../components/dashboard/HeroCarousel";
 import { StatsStrip } from "../components/dashboard/StatsStrip";
 import { PlatformOverview } from "../components/dashboard/PlatformOverview";
 import { Capabilities } from "../components/dashboard/Capabilities";
-import { LiveSnapshot } from "../components/dashboard/LiveSnapshot";
 import { QuickAccess } from "../components/dashboard/QuickAccess";
 
 export const DashboardPage: React.FC = () => {
@@ -21,10 +20,7 @@ export const DashboardPage: React.FC = () => {
       {/* 4 — Platform capabilities */}
       <Capabilities />
 
-      {/* 5 — Live operations snapshot (shows it's a real-time product) */}
-      <LiveSnapshot />
-
-      {/* 6 — Section launcher */}
+      {/* 5 — Section launcher */}
       <QuickAccess />
     </div>
   );

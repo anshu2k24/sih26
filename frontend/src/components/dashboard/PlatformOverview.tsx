@@ -9,58 +9,68 @@ import { WellFieldViz } from "./WellFieldViz";
 
 const icons: Record<string, LucideIcon> = { ClipboardList, Radio, ShieldAlert, BarChart3, FolderOpen };
 
-const CARD_W = 182;
-const GAP = 14;
+const CARD_W = 210;
+const GAP = 18;
 const STRIDE = CARD_W + GAP;
+const ACTIVE_H = 270;
+const IDLE_H = 190;
+const TRACK_COLOR = "#EDEDED";
 
-const tint = (hex: string, a: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-};
-
+/**
+ * Card-swipe carousel — spotlight card design: the active card is a large
+ * white card with a crisp black border and full-colour icon/copy, floating
+ * above a light-gray "track" of ghosted, barely-legible neighbour cards.
+ * Clicking a ghosted neighbour swipes it into focus.
+ */
 const CardView: React.FC<{ data: WhatWeDoCard; active: boolean; onSelect: () => void }> = ({ data, active, onSelect }) => {
   const Icon = icons[data.icon] ?? Radio;
+
   const inner = (
     <>
-      <span className="absolute top-0 left-0 right-0 h-[3px] rounded-t-md" style={{ background: data.accent, opacity: active ? 1 : 0.6 }} />
       <span
-        className="w-9 h-9 grid place-items-center rounded-md border transition-colors duration-300"
-        style={
-          active
-            ? { background: data.accent, borderColor: data.accent, color: "#ffffff", boxShadow: `0 6px 16px ${tint(data.accent, 0.35)}` }
-            : { background: tint(data.accent, 0.14), borderColor: tint(data.accent, 0.3), color: data.accent }
-        }
+        className="w-14 h-14 grid place-items-center rounded-lg transition-colors duration-300"
+        style={{ background: active ? data.accent : "#D9D9D9", color: "#ffffff" }}
       >
-        <Icon style={{ width: 17, height: 17 }} />
+        <Icon style={{ width: 26, height: 26 }} />
       </span>
-      <h3 className="font-serif-pro mt-3 text-[15px] font-semibold text-[var(--text)] tracking-tight leading-snug">{data.title}</h3>
-      <p className="mt-1.5 text-[12px] leading-snug text-[var(--text-muted)]">{data.desc}</p>
-      <span className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold transition-opacity duration-300"
-        style={{ color: data.accent, opacity: active ? 1 : 0 }}>
-        Explore <ArrowUpRight className="w-3.5 h-3.5" />
-      </span>
+      <h3
+        className="mt-5 text-[21px] font-bold tracking-tight leading-tight transition-colors duration-300"
+        style={{ color: active ? "#111827" : "#B9B9B9" }}
+      >
+        {data.title}
+      </h3>
+      <p
+        className="mt-2.5 text-[13.5px] leading-snug max-w-[210px] transition-colors duration-300"
+        style={{ color: active ? "#4B5563" : "#C7C7C7" }}
+      >
+        {data.desc}
+      </p>
+      {active && (
+        <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold" style={{ color: "var(--blue)" }}>
+          Explore <ArrowUpRight className="w-4 h-4" />
+        </span>
+      )}
     </>
   );
 
   const cardStyle: React.CSSProperties = {
     width: CARD_W,
-    transform: active ? "scale(1.18) translateY(-10px)" : "scale(0.78)",
-    opacity: active ? 1 : 0.38,
-    transition: "transform 560ms cubic-bezier(0.34,1.56,0.64,1), opacity 420ms ease, box-shadow 420ms ease",
-    boxShadow: active ? `0 20px 46px ${tint(data.accent, 0.2)}` : "none",
-    borderColor: active ? tint(data.accent, 0.4) : "var(--border)",
+    height: active ? ACTIVE_H : IDLE_H,
+    transition: "height 550ms cubic-bezier(0.22,1,0.36,1), background-color 350ms ease, border-color 350ms ease",
+    background: active ? "#ffffff" : TRACK_COLOR,
+    border: active ? "2px solid #111827" : "1px solid transparent",
   };
 
   if (active) {
     return (
-      <NavLink to={data.to} className="relative shrink-0 block bg-white border rounded-md p-4" style={cardStyle}>
+      <NavLink to={data.to} className="relative shrink-0 flex flex-col items-start p-7 rounded-md" style={cardStyle}>
         {inner}
       </NavLink>
     );
   }
   return (
     <button type="button" tabIndex={-1} onClick={onSelect}
-      className="relative shrink-0 block text-left bg-white border rounded-md p-4 cursor-pointer" style={cardStyle}>
+      className="relative shrink-0 flex flex-col items-start text-left p-7 rounded-md cursor-pointer" style={cardStyle}>
       {inner}
     </button>
   );
@@ -140,20 +150,24 @@ export const PlatformOverview: React.FC = () => {
               Integrated intelligence across the well lifecycle to improve decisions, reduce risk and maximise performance.
             </p>
 
-            <div className="relative mt-8 outline-none" tabIndex={0} onKeyDown={onKey} role="group" aria-label="What we do">
+            <div className="relative mt-8 outline-none flex items-center gap-3" tabIndex={0} onKeyDown={onKey} role="group" aria-label="What we do">
               <button onClick={() => step(-1)} aria-label="Previous"
-                className="absolute -left-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 grid place-items-center rounded-full bg-[var(--navy)] text-white border-2 border-[var(--orange)]/40 shadow-md hover:bg-[var(--orange)] hover:border-[var(--orange)] transition-colors cursor-pointer">
-                <ChevronLeft style={{ width: 18, height: 18 }} />
+                className="shrink-0 z-20 w-11 h-11 grid place-items-center rounded-md text-white shadow-md transition-transform duration-150 hover:scale-105 cursor-pointer"
+                style={{ background: "var(--orange)" }}>
+                <ChevronLeft style={{ width: 20, height: 20 }} />
               </button>
 
-              <div ref={stageRef} className="overflow-hidden mx-0" style={{ paddingTop: 16, paddingBottom: 6 }}>
+              <div ref={stageRef} className="relative flex-1 overflow-x-hidden">
+                {/* decorative track — same fill as idle cards, so the gaps between
+                    them read as one continuous light-gray tray behind the spotlight card */}
+                <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 rounded-md" style={{ height: IDLE_H, background: TRACK_COLOR }} />
                 <div
-                  className="flex items-center"
+                  className="relative flex items-center"
                   onTransitionEnd={onEnd}
                   style={{
                     gap: GAP,
                     transform: `translateX(${offset}px)`,
-                    transition: anim ? "transform 620ms cubic-bezier(0.25,0.8,0.3,1)" : "none",
+                    transition: anim ? "transform 550ms cubic-bezier(0.22,1,0.36,1)" : "none",
                     willChange: "transform",
                   }}
                 >
@@ -164,8 +178,9 @@ export const PlatformOverview: React.FC = () => {
               </div>
 
               <button onClick={() => step(1)} aria-label="Next"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 grid place-items-center rounded-full bg-[var(--navy)] text-white border-2 border-[var(--orange)]/40 shadow-md hover:bg-[var(--orange)] hover:border-[var(--orange)] transition-colors cursor-pointer">
-                <ChevronRight style={{ width: 18, height: 18 }} />
+                className="shrink-0 z-20 w-11 h-11 grid place-items-center rounded-md text-white shadow-md transition-transform duration-150 hover:scale-105 cursor-pointer"
+                style={{ background: "var(--orange)" }}>
+                <ChevronRight style={{ width: 20, height: 20 }} />
               </button>
             </div>
 

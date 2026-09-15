@@ -20,7 +20,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Volume2,
-  HardHat,
   Cpu,
   Wifi,
   Trash2,
@@ -298,9 +297,6 @@ export function WorkerSafetyPage() {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-[var(--blue)] flex items-center gap-1.5 mb-1">
-            <HardHat className="w-3.5 h-3.5" /> Worker Safety &amp; Hardware Gateway
-          </div>
           <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
             Worker Safety &amp; Communications Console
           </h1>

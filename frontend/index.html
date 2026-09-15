@@ -11,6 +11,24 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Google Website Translator — powers the language switcher in the top nav.
+         The widget itself is hidden; LanguageSwitcher.tsx drives its hidden
+         <select class="goog-te-combo"> to trigger real page translation. -->
+    <div id="google_translate_element" style="display:none"></div>
+    <script>
+      function googleTranslateElementInit() {
+        new google.translate.TranslateElement(
+          {
+            pageLanguage: "en",
+            includedLanguages: "as,bn,gom,gu,hi,kn,mai,ml,mni-Mtei,mr,ne,or,pa,sa,sd,ta,te,ur",
+            layout: google.translate.TranslateElement.InlineLayout.HORIZONTAL,
+            autoDisplay: false,
+          },
+          "google_translate_element"
+        );
+      }
+    </script>
+    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -66,42 +66,33 @@ function computeCover(cw: number, ch: number): Cover {
   if (!cw || !ch) return { scale: 1, offsetX: 0, offsetY: 0, cw: 0, ch: 0 };
   const scaleW = cw / NATURAL_SIZE;
   const scaleH = ch / NATURAL_SIZE;
-  let offsetX: number, offsetY: number, scale: number;
 
-  if (scaleW >= scaleH) {
-    // Wide panel (the common case): default is to fill the width, which
-    // crops vertically — but never past the essential [visTop, visBot] range.
-    const visTop = Math.max(0, SCENE_TOP - PAD_TOP);
-    const visBot = Math.min(1, Y_BOT + PAD_BOTTOM);
-    const essential = visBot - visTop;
+  // Always fill the ENTIRE stage — no letterboxing on any side, in either
+  // orientation. Start from a true "cover" scale (crop whichever axis has
+  // slack) and only back off toward "contain" if that would crop into the
+  // essential rig→target-depth range vertically; horizontal cropping is
+  // always fine since the wellbore (X_WELL≈0.49) sits near image-center.
+  const visTop = Math.max(0, SCENE_TOP - PAD_TOP);
+  const visBot = Math.min(1, Y_BOT + PAD_BOTTOM);
+  const essential = visBot - visTop;
 
-    scale = scaleW;
-    let dispSize = NATURAL_SIZE * scale;
-    let windowFrac = ch / dispSize;
-    if (windowFrac < essential) {
-      // Filling the width would cut into the rig or the target-depth area —
-      // back off the zoom to just fit the essential range (never zoom out
-      // further than a plain "contain" fit, i.e. scale never below scaleH).
-      const requiredScale = ch / (essential * NATURAL_SIZE);
-      scale = Math.max(scaleH, requiredScale);
-      dispSize = NATURAL_SIZE * scale;
-      windowFrac = ch / dispSize;
-    }
-    offsetX = (cw - dispSize) / 2;
-    if (windowFrac < 1) {
-      let winStart = visTop - (windowFrac - essential) / 2;
-      winStart = Math.max(0, Math.min(1 - windowFrac, winStart));
-      offsetY = -winStart * dispSize;
-    } else {
-      offsetY = (ch - dispSize) / 2;
-    }
+  let scale = Math.max(scaleW, scaleH);
+  let dispSize = NATURAL_SIZE * scale;
+  let windowFrac = ch / dispSize;
+  if (windowFrac < essential) {
+    const requiredScale = ch / (essential * NATURAL_SIZE);
+    scale = Math.max(scale, requiredScale);
+    dispSize = NATURAL_SIZE * scale;
+    windowFrac = ch / dispSize;
+  }
+
+  const offsetX = (cw - dispSize) / 2;
+  let offsetY: number;
+  if (windowFrac < 1) {
+    let winStart = visTop - (windowFrac - essential) / 2;
+    winStart = Math.max(0, Math.min(1 - windowFrac, winStart));
+    offsetY = -winStart * dispSize;
   } else {
-    // Tall/narrow panel → fill height (shows the full scene vertically with
-    // zero crop) and center-crop the sides; the wellbore (X_WELL≈0.49) is
-    // already near-center, so this never risks cropping it out.
-    scale = scaleH;
-    const dispSize = NATURAL_SIZE * scale;
-    offsetX = (cw - dispSize) / 2;
     offsetY = (ch - dispSize) / 2;
   }
   return { scale, offsetX, offsetY, cw, ch };
@@ -261,17 +252,19 @@ export const DrillWellImage: React.FC<{
             </div>
           </div>
 
-          {/* fixed depth scale — a ruler overlaid directly on the sky, beside the block (per reference) */}
-          <div className="absolute z-20 pointer-events-none" style={{ left: 18, top: ptY(Y_TOP) - 46 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.55)" }}>Depth (m)</div>
+          {/* fixed depth scale — a ruler overlaid directly on the sky, beside the block (per reference).
+              Dark navy text on a translucent dark pill (not plain white-on-sky) so it reads clearly
+              against the light upper sky as well as the darker lower band. */}
+          <div className="absolute z-20 pointer-events-none" style={{ left: 14, top: ptY(Y_TOP) - 46 }}>
+            <div style={{ display: "inline-block", background: "rgba(15,23,42,0.55)", backdropFilter: "blur(2px)", padding: "3px 8px", borderRadius: 4, fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "#fff" }}>Depth (m)</div>
           </div>
           {/* vertical ruler spine spanning the first to last tick */}
-          <div className="absolute z-20 pointer-events-none" style={{ left: 16, top: ptY(yFrac(0)), height: Math.max(0, ptY(yFrac(TARGET_DEPTH)) - ptY(yFrac(0))), width: 1.5, background: "rgba(255,255,255,0.75)", boxShadow: "0 0 3px rgba(0,0,0,0.4)" }} />
+          <div className="absolute z-20 pointer-events-none" style={{ left: 16, top: ptY(yFrac(0)), height: Math.max(0, ptY(yFrac(TARGET_DEPTH)) - ptY(yFrac(0))), width: 1.5, background: "rgba(15,23,42,0.55)" }} />
           {ticks.map((d) => (
             <div key={d} className="absolute z-20 pointer-events-none flex items-center gap-2"
-              style={{ left: 16, top: ptY(yFrac(d)), transform: "translateY(-50%)" }}>
-              <span style={{ width: 9, height: 1.5, background: "#fff", display: "inline-block", boxShadow: "0 0 3px rgba(0,0,0,0.4)" }} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums", textShadow: "0 1px 3px rgba(0,0,0,0.55)" }}>{d.toLocaleString()}</span>
+              style={{ left: 14, top: ptY(yFrac(d)), transform: "translateY(-50%)" }}>
+              <span style={{ width: 9, height: 1.5, background: "#0f172a", display: "inline-block" }} />
+              <span style={{ background: "rgba(15,23,42,0.55)", backdropFilter: "blur(2px)", padding: "1px 6px", borderRadius: 4, fontSize: 13, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>{d.toLocaleString()}</span>
             </div>
           ))}
 

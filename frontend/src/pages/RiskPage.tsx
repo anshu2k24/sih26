@@ -1,7 +1,7 @@
 import React from "react";
 import { useActiveWell } from "../context/ActiveWellContext";
 import { RiskCenter } from "../components/risk/RiskCenter";
-import { Activity, Radio, Brain, AlertTriangle } from "lucide-react";
+import { Activity, Radio, AlertTriangle } from "lucide-react";
 
 export const RiskPage: React.FC = () => {
   const { mlState, selectedWell, latestSensor, currentMd, samplesReceived } = useActiveWell();
@@ -13,10 +13,6 @@ export const RiskPage: React.FC = () => {
       {/* ── Header ── */}
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Brain className="w-3.5 h-3.5 text-[var(--blue)]" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--blue)]">Intelligence &amp; Anomaly Detection</span>
-          </div>
           <h1 className="text-[28px] sm:text-[30px] font-bold text-[var(--navy)] tracking-tight">
             Incident &amp; Risk Intelligence Center
           </h1>

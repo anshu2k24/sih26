@@ -9,8 +9,7 @@ import {
   Eye,
   XCircle,
   Sparkles,
-  FolderOpen,
-  FileCheck
+  FolderOpen
 } from "lucide-react";
 
 export const ReportsPage: React.FC = () => {
@@ -78,9 +77,6 @@ export const ReportsPage: React.FC = () => {
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-[var(--blue)] flex items-center gap-1.5 mb-1">
-            <FileCheck className="w-3.5 h-3.5" /> Records &amp; Shift Handover
-          </div>
           <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
             Reports &amp; Shift Handover
           </h1>

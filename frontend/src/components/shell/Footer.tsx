@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ChevronRight, ShieldCheck, BadgeCheck, Clock } from "lucide-react";
-import { useActiveWell } from "../../context/ActiveWellContext";
+import { ChevronRight, Clock } from "lucide-react";
 
 /**
  * Global platform footer — dark navy/cyan "government enterprise" treatment,
@@ -45,18 +44,7 @@ const FooterColumn: React.FC<{ title: string; children: React.ReactNode }> = ({ 
   </div>
 );
 
-const StatusRow: React.FC<{ label: string; value: React.ReactNode; dot?: string }> = ({ label, value, dot }) => (
-  <div className="flex items-center justify-between gap-4 text-[12.5px]">
-    <span className="text-slate-400">{label}</span>
-    <span className="font-semibold text-white flex items-center gap-1.5">
-      {dot && <span className="w-1.5 h-1.5 rounded-full" style={{ background: dot, boxShadow: `0 0 6px ${dot}` }} />}
-      {value}
-    </span>
-  </div>
-);
-
 export const Footer: React.FC = () => {
-  const { isStreaming, status } = useActiveWell();
   const { date, time } = useISTClock();
 
   return (
@@ -64,10 +52,10 @@ export const Footer: React.FC = () => {
       {/* thin glowing cyan border along the top edge */}
       <div className="h-px w-full" style={{ background: `linear-gradient(90deg, transparent, ${CYAN}, transparent)`, boxShadow: `0 0 12px ${CYAN}` }} />
 
-      <div className="max-w-[1600px] mx-auto px-6 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr] gap-10 lg:gap-8">
+      <div className="max-w-[1600px] mx-auto px-6 py-7">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-8">
           {/* Brand block */}
-          <div className="lg:pr-4">
+          <div className="max-w-sm">
             <div className="flex items-center gap-3">
               <img src="/oris-icon-dark.png" alt="ORIS" className="w-11 h-11 object-contain" />
               <div className="leading-tight">
@@ -77,14 +65,9 @@ export const Footer: React.FC = () => {
                 </div>
               </div>
             </div>
-            <p className="mt-4 text-[13px] leading-relaxed text-slate-400 max-w-xs">
+            <p className="mt-3 text-[13px] leading-relaxed text-slate-400">
               An integrated operational intelligence platform for well monitoring, drilling risk assessment, historical analysis and informed engineering decision-making.
             </p>
-            <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[10.5px] font-bold uppercase tracking-wide border"
-              style={{ borderColor: CYAN_SOFT, background: "rgba(56,189,248,0.06)", color: CYAN }}>
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: CYAN, boxShadow: `0 0 6px ${CYAN}` }} />
-              Operational Intelligence Platform
-            </div>
           </div>
 
           <FooterColumn title="Quick Links">
@@ -95,46 +78,10 @@ export const Footer: React.FC = () => {
             <FooterLink to="/incidents">Risk Analysis</FooterLink>
             <FooterLink to="/wells">Historical Wells</FooterLink>
           </FooterColumn>
-
-          <FooterColumn title="Resources">
-            <FooterLink to="/guidelines">Operational Guidelines</FooterLink>
-            <FooterLink to="/documentation">System Documentation</FooterLink>
-            <FooterLink to="/methodology">Data &amp; Methodology</FooterLink>
-            <FooterLink to="/incidents">Risk Assessment</FooterLink>
-            <FooterLink to="/documents">Technical Information</FooterLink>
-            <FooterLink to="/faqs">FAQs</FooterLink>
-          </FooterColumn>
-
-          <FooterColumn title="Support">
-            <FooterLink to="/help">Help Centre</FooterLink>
-            <FooterLink to="/report-issue">Report an Issue</FooterLink>
-            <FooterLink to="/contact">Contact Support</FooterLink>
-            <FooterLink to="/accessibility">Accessibility</FooterLink>
-            <FooterLink to="/feedback">Feedback</FooterLink>
-            <FooterLink to="/sitemap">Site Map</FooterLink>
-          </FooterColumn>
-
-          {/* System status */}
-          <div>
-            <h3 className="text-[12px] font-bold uppercase tracking-[0.14em] text-white">System Status</h3>
-            <span className="mt-2 block h-[2px] w-6 rounded-full" style={{ background: "var(--orange)" }} />
-            <div className="mt-4 space-y-2.5">
-              <StatusRow label="Platform" value="OPERATIONAL" dot="#22c55e" />
-              <StatusRow label="Version" value="v1.0.0" />
-              <StatusRow label="Environment" value="Production" />
-              <StatusRow label="Telemetry" value={isStreaming ? "LIVE" : "STANDBY"} dot={isStreaming ? "#22c55e" : "#64748b"} />
-              <StatusRow label="Data Status" value={status === "LIVE" ? "SYNCED" : "SYNCING"} dot={status === "LIVE" ? "#22c55e" : "#f59e0b"} />
-            </div>
-          </div>
         </div>
 
-        {/* Government of India strip */}
-        <div className="mt-10 pt-8 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5" style={{ borderColor: "rgba(148,163,184,0.14)" }}>
-          <div>
-            <div className="text-[13.5px] font-bold text-white">Government of India</div>
-            <div className="text-[12px] text-slate-400">Ministry of Petroleum and Natural Gas</div>
-          </div>
-
+        {/* Date/time strip */}
+        <div className="mt-5 pt-4 border-t flex items-center justify-end gap-5" style={{ borderColor: "rgba(148,163,184,0.14)" }}>
           <div className="flex items-center gap-2.5 text-[12.5px] text-slate-400">
             <Clock className="w-3.5 h-3.5" style={{ color: CYAN }} />
             <span className="font-semibold text-white">{date}</span>
@@ -144,23 +91,10 @@ export const Footer: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom copyright bar */}
+      {/* Bottom bar */}
       <div className="border-t" style={{ borderColor: "rgba(148,163,184,0.10)" }}>
-        <div className="max-w-[1600px] mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-slate-500">
-          <div className="flex items-center gap-2 flex-wrap justify-center">
-            <span>© {new Date().getFullYear()} ORIS — Oil Field Risk &amp; Intelligence System</span>
-            <span className="text-slate-700">|</span>
-            <span>All rights reserved.</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border" style={{ borderColor: CYAN_SOFT, color: CYAN }}>
-              <ShieldCheck className="w-3.5 h-3.5" /> Secure Operational Platform
-            </span>
-            <span className="text-slate-700">|</span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border" style={{ borderColor: CYAN_SOFT, color: CYAN }}>
-              <BadgeCheck className="w-3.5 h-3.5" /> Acknowledged
-            </span>
-          </div>
+        <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-center text-[12px] text-slate-500">
+          <span>ItWorksOnMyMachine</span>
         </div>
       </div>
     </footer>

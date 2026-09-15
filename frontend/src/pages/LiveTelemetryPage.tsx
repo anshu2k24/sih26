@@ -1,12 +1,11 @@
 import React, { useState } from "react";
-import { Play, Pause, RotateCcw, Plus, Drill } from "lucide-react";
+import { Play, Pause, RotateCcw, Plus } from "lucide-react";
 import { useActiveWell } from "../context/ActiveWellContext";
 import { useDrillingSimulation, riskKey } from "../live3d/useDrillingSimulation";
 import { DrillWellImage } from "../live3d/DrillWellImage";
 import { LiveParametersPanel } from "../live3d/LiveParametersPanel";
 import { RiskAlertPopover } from "../live3d/RiskAlertPopover";
 import { HistoricalRiskPanel } from "../live3d/HistoricalRiskPanel";
-import { OperationalTimeline } from "../components/live/OperationalTimeline";
 import { TelemetryChart } from "../components/live/TelemetryChart";
 import { metricByKey } from "../telemetry/mockTelemetryData";
 import type { MetricKey } from "../telemetry/telemetryTypes";
@@ -35,16 +34,8 @@ export const LiveTelemetryPage: React.FC = () => {
         {/* ── TOP: heading + well info + controls ── */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-[#1478C9]">
-              <Drill className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em]">Well Overview</span>
-            </div>
-            <div className="flex items-center gap-3 mt-1">
+            <div className="mt-1">
               <h1 className="font-headline text-[30px] sm:text-[34px] font-bold text-[var(--navy)] leading-none">Live Telemetry</h1>
-              <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 oris-pulse" />
-                {playing ? "Drilling in Progress" : "Drilling Paused"}
-              </span>
             </div>
             <p className="text-[13.5px] text-[var(--text-muted)] mt-2">
               <span className="font-semibold text-[var(--navy)]">{selectedWell}</span> · Volve Field, North Sea · Mærsk Inspirer Rig
@@ -130,9 +121,6 @@ export const LiveTelemetryPage: React.FC = () => {
             ))}
           </div>
         </section>
-
-        {/* ── Operational timeline (full-width strip, bottom) ── */}
-        <OperationalTimeline wellId={selectedWell || "WELL-04"} currentMD={telemetry.currentDepth} />
       </div>
 
       {/* Historical offset-well intelligence — opened via "Address" on an approaching-risk alert */}
