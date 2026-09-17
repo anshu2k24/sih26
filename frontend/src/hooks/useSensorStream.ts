@@ -18,6 +18,7 @@ const MAX_HISTORY = 2000;
 export function useSensorStream(selectedWell: string) {
   const [status, setStatus] = useState<StreamConnectionStatus>("STREAM DISCONNECTED");
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
+  const [speed, setSpeedState] = useState<number>(50);
   const [currentMd, setCurrentMd] = useState<number>(0);
   const [tvd, setTvd] = useState<number | null>(null);
   const [lastTimestamp, setLastTimestamp] = useState<string>("N/A");
@@ -46,6 +47,9 @@ export function useSensorStream(selectedWell: string) {
       setLastTimestamp(initialState.last_timestamp || "N/A");
       setSamplesReceived(initialState.samples_received);
       setLatestSensor(initialState.latest_sensor);
+      if (typeof initialState.speed === "number" && initialState.speed > 0) {
+        setSpeedState(initialState.speed);
+      }
       if (initialState.ml) {
         setMlState(initialState.ml);
       }
@@ -198,6 +202,9 @@ export function useSensorStream(selectedWell: string) {
             if (msg.data.status) {
               setStatus(msg.data.status === "PAUSED" ? "STREAM DISCONNECTED" : "LIVE");
             }
+            if (typeof msg.data.speed === "number" && msg.data.speed > 0) {
+              setSpeedState(msg.data.speed);
+            }
           }
         } catch (err) {
           console.error("Error parsing WebSocket message:", err);
@@ -252,17 +259,21 @@ export function useSensorStream(selectedWell: string) {
     };
   }, [selectedWell, loadInitialState]);
 
-  const startStream = useCallback(async (wellId?: string, speed?: number) => {
+  const startStream = useCallback(async (wellId?: string, speedParam?: number) => {
     const targetWell = wellId || selectedWell;
+    const targetSpeed = speedParam !== undefined ? speedParam : speed;
     userPausedRef.current = false; // User explicitly starting — clear pause protection
     sessionStorage.removeItem('ertmac_stream_paused'); // Clear persisted pause
     setIsStreaming(true);
-    const ok = await startStreamApi(targetWell, speed);
+    if (speedParam !== undefined) {
+      setSpeedState(speedParam);
+    }
+    const ok = await startStreamApi(targetWell, targetSpeed);
     if (!ok) {
       setIsStreaming(false);
     }
     return ok;
-  }, [selectedWell]);
+  }, [selectedWell, speed]);
 
   const pauseStream = useCallback(async () => {
     userPausedRef.current = true; // User explicitly paused — protect from being overwritten
@@ -277,9 +288,16 @@ export function useSensorStream(selectedWell: string) {
     return ok;
   }, []);
 
+  const setSpeed = useCallback(async (newSpeed: number) => {
+    setSpeedState(newSpeed);
+    return await startStream(selectedWell, newSpeed);
+  }, [startStream, selectedWell]);
+
   return {
     status,
     isStreaming,
+    speed,
+    setSpeed,
     startStream,
     pauseStream,
     currentMd,

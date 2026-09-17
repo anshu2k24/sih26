@@ -23,6 +23,7 @@ export interface WellStreamState {
   data_source: string;
   current_md: number;
   tvd?: number | null;
+  speed?: number;
   last_timestamp: string;
   samples_received: number;
   latest_sensor: SensorRecord | null;

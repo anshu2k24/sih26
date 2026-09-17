@@ -469,6 +469,30 @@ def resume_stream_endpoint(
     return {"success": True, "message": "Stream resumed", **res}
 
 
+@app.post("/api/stream/reset", tags=["Stream Control"])
+def reset_stream_endpoint(
+    well_id: Optional[str] = Query(None, description="Well ID to reset"),
+    speed: Optional[float] = Query(None, description="Replay speed multiplier"),
+    state_mgr: ApplicationStateManager = Depends(get_app_state),
+):
+    """Resets real-time sensor stream simulation back to the surface/start."""
+    target_well = well_id or state_mgr.stream_client.well_id or "15/9-F-15"
+    res = state_mgr.send_stream_command("reset", well_id=target_well, speed=speed)
+    st = state_mgr.get_well_state(target_well)
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "LIVE",
+            "is_streaming": True,
+            "speed": st.get("speed", 50.0),
+            "well_id": target_well,
+            "current_md": st["current_md"],
+            "samples_received": st["samples_received"],
+        }
+    })
+    return {"success": True, "message": "Stream reset to surface", **res}
+
+
 @app.get("/api/stream/status", tags=["Stream Control"])
 def get_stream_status_endpoint(
     state_mgr: ApplicationStateManager = Depends(get_app_state),

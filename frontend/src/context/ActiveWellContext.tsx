@@ -11,6 +11,8 @@ interface ActiveWellContextType {
   setSelectedWell: (wellId: string) => void;
   status: StreamConnectionStatus;
   isStreaming: boolean;
+  speed: number;
+  setSpeed: (speed: number) => Promise<boolean>;
   startStream: (wellId?: string, speed?: number) => Promise<boolean>;
   pauseStream: () => Promise<boolean>;
   currentMd: number;

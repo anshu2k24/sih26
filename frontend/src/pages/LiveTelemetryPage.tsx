@@ -79,6 +79,8 @@ export const LiveTelemetryPage: React.FC = () => {
             <div className="relative w-full h-full">
               <DrillWellImage
                 depthRef={depthRef}
+                speedRef={sim.speedRef}
+                playing={playing}
                 risks={risks}
                 addressedIds={addressedIds}
               />

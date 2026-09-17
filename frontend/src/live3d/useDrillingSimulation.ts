@@ -54,6 +54,8 @@ export function useDrillingSimulation(): DrillingSim {
   const {
     selectedWell,
     isStreaming,
+    speed: contextSpeed,
+    setSpeed: contextSetSpeed,
     startStream,
     pauseStream,
     currentMd,
@@ -61,13 +63,20 @@ export function useDrillingSimulation(): DrillingSim {
     history: sensorHistory,
   } = useActiveWell();
 
-  const [speed, setSpeedState] = useState<number>(50);
+  const [speed, setSpeedState] = useState<number>(contextSpeed || 50);
   const [addressedIds, setAddressedIds] = useState<Set<string>>(new Set());
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
   const [customAlertRisk, setCustomAlertRisk] = useState<ApproachingRisk | null>(null);
 
   const depthRef = useRef<number>(currentMd || 0);
   const speedRef = useRef<number>(speed);
+
+  useEffect(() => {
+    if (contextSpeed && contextSpeed > 0) {
+      setSpeedState(contextSpeed);
+      speedRef.current = contextSpeed;
+    }
+  }, [contextSpeed]);
 
   useEffect(() => {
     depthRef.current = currentMd || 0;
@@ -151,8 +160,13 @@ export function useDrillingSimulation(): DrillingSim {
   // Set speed on backend
   const setSpeed = useCallback(async (s: number) => {
     setSpeedState(s);
-    await startStream(selectedWell, s);
-  }, [startStream, selectedWell]);
+    speedRef.current = s;
+    if (contextSetSpeed) {
+      await contextSetSpeed(s);
+    } else {
+      await startStream(selectedWell, s);
+    }
+  }, [contextSetSpeed, startStream, selectedWell]);
 
   const reset = useCallback(async () => {
     await startStream(selectedWell, speed);

@@ -161,14 +161,17 @@ const DrillBitVisual: React.FC = () => (
 
 export const DrillWellImage: React.FC<{
   depthRef: React.MutableRefObject<number>;
+  speedRef?: React.MutableRefObject<number>;
+  playing?: boolean;
   risks: HistoricalRisk[];
   addressedIds: Set<string>;
-}> = ({ depthRef, risks, addressedIds }) => {
+}> = ({ depthRef, speedRef, playing = true, risks, addressedIds }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const stringRef = useRef<HTMLDivElement>(null);
   const bitBoxRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const pillTextRef = useRef<HTMLDivElement>(null);
+  const pillSubRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [cover, setCover] = useState<Cover>({ scale: 1, offsetX: 0, offsetY: 0, cw: 0, ch: 0 });
   const coverRef = useRef(cover);
@@ -202,20 +205,40 @@ export const DrillWellImage: React.FC<{
         const yf = yFrac(depth);
         const topPx = c.offsetY + Y_TOP * NATURAL_SIZE * c.scale;
         const curYPx = c.offsetY + yf * NATURAL_SIZE * c.scale;
-        if (stringRef.current) stringRef.current.style.height = `${Math.max(0, curYPx - topPx)}px`;
-        if (bitBoxRef.current) bitBoxRef.current.style.top = `${curYPx - 1}px`; // 1px overlap → seamless
-        if (pillRef.current) pillRef.current.style.top = `${curYPx}px`;
         const now = performance.now();
-        if (pillTextRef.current && now - lastText.current > 120) {
+        const spd = speedRef?.current || 50;
+
+        if (stringRef.current) {
+          stringRef.current.style.height = `${Math.max(0, curYPx - topPx)}px`;
+          if (playing) {
+            const sheenPos = (now * 0.04 * spd) % 200;
+            stringRef.current.style.backgroundPosition = `${sheenPos}% 0%`;
+          }
+        }
+        if (bitBoxRef.current) {
+          bitBoxRef.current.style.top = `${curYPx - 1}px`; // 1px overlap → seamless
+          if (playing) {
+            const vib = Math.sin(now * 0.04 * Math.min(spd, 50)) * (spd >= 50 ? 1.2 : spd >= 10 ? 0.8 : 0.4);
+            bitBoxRef.current.style.transform = `translateX(calc(-50% + ${vib.toFixed(2)}px))`;
+          } else {
+            bitBoxRef.current.style.transform = "translateX(-50%)";
+          }
+        }
+        if (pillRef.current) pillRef.current.style.top = `${curYPx}px`;
+        if (pillTextRef.current && now - lastText.current > 50) {
           lastText.current = now;
-          pillTextRef.current.textContent = `${Math.round(depth).toLocaleString()} m`;
+          pillTextRef.current.textContent = `${depth.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
+          if (pillSubRef.current) {
+            pillSubRef.current.textContent = playing ? `· ${spd}x SPEED` : `· PAUSED`;
+            pillSubRef.current.style.color = playing ? (spd === 50 ? "#93c5fd" : spd === 10 ? "#6ee7b7" : "#fde047") : "#fca5a5";
+          }
         }
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [depthRef]);
+  }, [depthRef, speedRef, playing]);
 
   const ticks = useMemo(() => {
     const t: number[] = [];
@@ -254,6 +277,7 @@ export const DrillWellImage: React.FC<{
               left: xPx, width: stringWidthPx, top: stringTopPx,
               transform: "translateX(-50%)", borderRadius: 2,
               background: "linear-gradient(90deg,#6b7482 0%,#aeb8c2 24%,#eef2f6 47%,#c7d0d8 63%,#7d8794 100%)",
+              backgroundSize: "200% 100%",
               boxShadow: "0 0 5px rgba(0,0,0,0.45)",
             }}
           />
@@ -274,8 +298,10 @@ export const DrillWellImage: React.FC<{
               background: "#1d4ed8", color: "#fff", padding: "4px 11px", borderRadius: 9,
               boxShadow: "0 4px 14px rgba(29,78,216,0.4)", textAlign: "center", fontVariantNumeric: "tabular-nums",
             }}>
-              <div style={{ fontSize: 8.5, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.85 }}>Current Depth</div>
-              <div ref={pillTextRef} style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.1 }}>0 m</div>
+              <div style={{ fontSize: 8.5, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.85 }}>
+                Current Depth <span ref={pillSubRef} className="font-bold ml-1">· 50x SPEED</span>
+              </div>
+              <div ref={pillTextRef} style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.1 }}>0.0 m</div>
             </div>
           </div>
 
