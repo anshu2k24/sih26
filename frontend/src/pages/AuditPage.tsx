@@ -100,15 +100,12 @@ export const AuditPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight">
-                IMMUTABLE OPERATIONAL AUDIT LOGS
+                Operational Audit Log
               </h1>
               <span className="text-[11px] px-2.5 py-1 rounded-md font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" /> APPEND-ONLY RLS ENFORCED
               </span>
             </div>
-            <p className="text-[13px] text-[var(--text-muted)] mt-1">
-              Cryptographically verified append-only audit trail for well operational compliance.
-            </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <button

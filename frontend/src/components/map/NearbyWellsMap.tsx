@@ -8,7 +8,7 @@ import { point } from "@turf/helpers";
 
 import type { WellItem, NearbyWellItem, NearbyWellsResponse } from "../../types/api";
 import { fetchNearbyWells } from "../../services/api";
-import { MapPin, Navigation, Compass, Layers, Crosshair, Globe, ShieldAlert, ArrowRight, MapPinOff } from "lucide-react";
+import { MapPin, Navigation, Layers, Crosshair, Globe, ShieldAlert, ArrowRight, MapPinOff } from "lucide-react";
 
 // Map Layer Types:
 // 1. "dark": OpenStreetMap (from v04) filtered to dark night-mode matching sih2k26 background (NO API KEY / NO WATERMARK)
@@ -306,15 +306,9 @@ export const NearbyWellsMap: React.FC<NearbyWellsMapProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-[var(--blue)]/10 border border-[var(--blue)]/25 flex items-center justify-center">
-              <Compass className="w-4 h-4 text-[var(--blue)]" />
-            </div>
             <h1 className="font-headline text-[24px] sm:text-[28px] font-bold text-[var(--navy)] tracking-tight">
               Geospatial Intelligence Map
             </h1>
-            <span className="text-[10px] px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300 font-bold tracking-wider uppercase">
-              {MAP_TILE_CONFIGS[selectedLayer].label}
-            </span>
           </div>
           <p className="text-[13px] text-[var(--text-muted)] mt-1.5">
             High-precision offset mapping for <strong className="font-mono font-semibold text-[var(--navy)]">{selectedWell}</strong>
@@ -339,12 +333,12 @@ export const NearbyWellsMap: React.FC<NearbyWellsMapProps> = ({
                 }`}
               >
                 {layerKey === "dark"
-                  ? "🌙 Dark"
+                  ? "Dark"
                   : layerKey === "osm"
-                  ? "🗺️ OSM"
+                  ? "OSM"
                   : layerKey === "ocean"
-                  ? "🌊 Ocean"
-                  : "🛰️ Satellite"}
+                  ? "Ocean"
+                  : "Satellite"}
               </button>
             ))}
           </div>

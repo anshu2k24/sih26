@@ -29,7 +29,7 @@ class SensorStreamClient:
 
         self.status = "STREAM DISCONNECTED"
         self.is_streaming = False
-        self.speed = 50.0
+        self.speed = 1.0
         self.well_id = ""
         self.current_md = 0.0
         self.tvd: Optional[float] = None
@@ -181,8 +181,12 @@ class SensorStreamClient:
                         stride_counter = 0
 
                         self._process_message(json.dumps(rec.to_dict()))
-                        effective_speed = max(0.001, getattr(self, "speed", 50.0))
-                        target_delay = max(0.05, (1.0 / effective_speed) * stride)
+                        # Pace by self.speed (read fresh each record so a live speed change
+                        # applies immediately, no restart needed). 0.065s/record at speed=1x
+                        # (bumped up from 0.1s — 1x was reading as too slow) with 10x/50x
+                        # scaling down from there, floored so the loop never busy-spins.
+                        effective_speed = max(0.001, getattr(self, "speed", 1.0))
+                        target_delay = max(0.005, (0.065 / effective_speed) * stride)
 
                         self._speed_event.wait(timeout=target_delay)
                         self._speed_event.clear()
@@ -242,11 +246,13 @@ class SensorStreamClient:
                 self.current_record = rec.to_dict()
                 self.history.append(rec.to_dict())
 
-                if (now_ts - getattr(self, "_last_ml_time", 0.0) >= 0.5) or (self.samples_received <= 1):
+                # Evaluate ML adapter outside the lock, throttled to ~3 Hz max (or first sample)
+                # so inference does not bottleneck the record loop or lock out telemetry reads.
+                if (now_ts - getattr(self, "_last_ml_time", 0.0) >= 0.33) or (self.samples_received <= 1):
                     history_snapshot = list(self.history)
                     self._last_ml_time = now_ts
 
-            # Evaluate ML adapter on emitted causal history outside the lock, throttled to 2 Hz max
+            # Evaluate ML adapter on emitted causal history outside the lock
             if history_snapshot is not None and self.ml_adapter is not None:
                 try:
                     df_causal = pd.DataFrame(history_snapshot)
@@ -280,6 +286,9 @@ class SensorStreamClient:
                 self.current_record = None
         elif well_id and well_id != "N/A" and well_id != self.well_id:
             self.set_well(well_id)
+        if action == "reset":
+            self.force_reset()
+            return {"success": True, "action": action, "dispatched": False, "note": "Session reset"}
         msg = json.dumps({"action": action, **kwargs})
         with self._lock:
             if action in ("start", "resume"):
@@ -298,6 +307,27 @@ class SensorStreamClient:
             except Exception as e:
                 logger.warning(f"Failed to dispatch command to stream server: {e}")
         return {"success": True, "action": action, "dispatched": False, "note": "Local state updated"}
+
+    def force_reset(self) -> None:
+        """Resets the current well's drilling session back to the surface (MD=0),
+        clears history/speed, and signals the in-process loop to restart the
+        well's record generator from the beginning."""
+        with self._lock:
+            self.current_md = 0.0
+            self.samples_received = 0
+            self.history.clear()
+            self.current_record = None
+            self.speed = 1.0
+            self.is_streaming = False
+            self.ml_result = {
+                "status": "ML_NOT_READY",
+                "is_blocked": True,
+                "gate_reason": "Stream reset — waiting for START command.",
+                "risk_score": None,
+                "features": {}
+            }
+            logger.info(f"Drilling session reset for well '{self.well_id}'")
+        self._well_switch_event.set()
 
     def set_well(self, well_id: str) -> None:
         """Dynamically switches the active well for in-process streaming and causal telemetry."""

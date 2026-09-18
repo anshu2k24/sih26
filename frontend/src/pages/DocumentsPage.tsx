@@ -527,14 +527,8 @@ export const DocumentsPage: React.FC = () => {
         {/* Top Header Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider text-[var(--blue)] bg-blue-50 border border-blue-200">
-                eRTMAC DOCUMENT &amp; KNOWLEDGE HUB
-              </span>
-              <span className="text-xs text-[var(--text-muted)]">• Unified OCR, Ingestion &amp; RAG</span>
-            </div>
             <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight flex items-center gap-2.5">
-              DOCUMENTS REPOSITORY
+              Document Repository
             </h1>
           </div>
 

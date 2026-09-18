@@ -10,7 +10,7 @@ import {
   type HistoricalRisk,
 } from "./drillingModel";
 import { useActiveWell } from "../context/ActiveWellContext";
-import { authFetch, API_BASE_URL } from "../services/api";
+import { authFetch, API_BASE_URL, resetStreamApi } from "../services/api";
 
 export const riskKey = (r: HistoricalRisk) => `${r.wellId}-${r.depth}`;
 
@@ -63,7 +63,7 @@ export function useDrillingSimulation(): DrillingSim {
     history: sensorHistory,
   } = useActiveWell();
 
-  const [speed, setSpeedState] = useState<number>(contextSpeed || 50);
+  const [speed, setSpeedState] = useState<number>(contextSpeed || 1);
   const [addressedIds, setAddressedIds] = useState<Set<string>>(new Set());
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
   const [customAlertRisk, setCustomAlertRisk] = useState<ApproachingRisk | null>(null);
@@ -169,8 +169,15 @@ export function useDrillingSimulation(): DrillingSim {
   }, [contextSetSpeed, startStream, selectedWell]);
 
   const reset = useCallback(async () => {
-    await startStream(selectedWell, speed);
-  }, [startStream, selectedWell, speed]);
+    // Full session reset: depth → 0, speed → 1x, risk acknowledgments cleared.
+    // Backend resets MD/speed and pauses; user clicks Start Drilling to begin
+    // the new session (matching "after reset, click Start Drilling again").
+    await resetStreamApi();
+    setSpeedState(1);
+    setAddressedIds(new Set());
+    setIgnoredIds(new Set());
+    setCustomAlertRisk(null);
+  }, []);
 
   const triggerTestAlert = useCallback(async () => {
     try {

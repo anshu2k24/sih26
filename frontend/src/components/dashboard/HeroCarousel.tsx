@@ -1,15 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { heroSlides, type BadgeTone } from "../../mock/carousel";
-
-const dotColor: Record<BadgeTone, string> = { live: "#34d399", amber: "#fbbf24", critical: "#f87171" };
-
-const Badge: React.FC<{ label: string; tone: BadgeTone }> = ({ label, tone }) => (
-  <div className="inline-flex items-center gap-2 mb-4 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/90 bg-black/35 backdrop-blur-[3px] border border-white/10 px-3 py-1.5 rounded">
-    <span className="w-1.5 h-1.5 rounded-full oris-pulse" style={{ background: dotColor[tone] }} />
-    {label}
-  </div>
-);
+import { heroSlides } from "../../mock/carousel";
 
 
 export const HeroCarousel: React.FC = () => {
@@ -70,7 +61,6 @@ export const HeroCarousel: React.FC = () => {
             <div className="absolute inset-x-0 bottom-0">
               <div className="max-w-[1400px] mx-auto pl-14 sm:pl-20 pr-8 pb-16">
                 <div className="max-w-2xl">
-                  <Badge label={s.badge} tone={s.badgeTone} />
                   <h1 className="font-headline text-white font-bold leading-[0.9] text-[42px] sm:text-[56px] lg:text-[64px] max-w-[15ch] [text-shadow:0_2px_22px_rgba(0,0,0,0.55)]">
                     {s.title}
                   </h1>
@@ -82,19 +72,6 @@ export const HeroCarousel: React.FC = () => {
             </div>
           </div>
         ))}
-      </div>
-
-      {/* Top framing row */}
-      <div className="absolute top-6 left-0 right-0 z-20 pointer-events-none">
-        <div className="max-w-[1400px] mx-auto px-8 flex items-center justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-white/75">
-            Drilling Intelligence &amp; Well Monitoring
-          </div>
-          <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-white/85 bg-black/25 backdrop-blur-[2px] px-3 py-1.5 rounded">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 oris-pulse" />
-            TELEMETRY LIVE · 1 Hz
-          </div>
-        </div>
       </div>
 
       {/* Controls */}

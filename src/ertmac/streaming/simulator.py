@@ -29,7 +29,7 @@ class SensorStreamSimulator:
         self.buffer = CausalStreamBuffer(max_depth_span_m=max_buffer_span_m)
         self.is_running = False
         self.is_paused = not autostart
-        self.speed = 50.0
+        self.speed = 1.0
         self.active_well_id: Optional[str] = None
         self._pause_event: Optional[asyncio.Event] = None
         self._switch_event: Optional[asyncio.Event] = None

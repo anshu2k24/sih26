@@ -27,15 +27,15 @@ const METRICS: MetricDef[] = [
 const MetricCard: React.FC<{ def: MetricDef; value: number; delta: number; series: number[] }> = ({ def, value, delta, series }) => {
   const up = delta >= 0;
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-white p-5 flex flex-col justify-between">
+    <div className="rounded-xl border border-[rgba(6,59,115,0.08)] bg-white p-4 sm:p-5 flex flex-col justify-between shadow-[0_6px_18px_rgba(6,59,115,0.08)]">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-lg grid place-items-center shrink-0" style={{ background: def.tint + "16", color: def.tint }}>
             {def.icon}
           </span>
           <div className="min-w-0">
-            <div className="text-[15px] font-bold text-[var(--navy)] leading-tight">{def.label}</div>
-            <div className="text-[11px] text-[var(--text-faint)] leading-tight truncate">{def.sub}</div>
+            <div className="text-[15px] font-bold text-[#0A3F73] leading-tight">{def.label}</div>
+            <div className="text-[11px] text-[#5C7C9A] leading-tight truncate">{def.sub}</div>
           </div>
         </div>
         <span className={"text-[12px] font-bold tabular-nums shrink-0 " + (up ? "text-emerald-600" : "text-red-500")}>
@@ -44,8 +44,8 @@ const MetricCard: React.FC<{ def: MetricDef; value: number; delta: number; serie
       </div>
       <div className="mt-4 flex items-end justify-between gap-3">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[30px] font-bold text-[var(--navy)] tabular-nums leading-none">{value.toFixed(def.decimals)}</span>
-          <span className="text-[12px] text-[var(--text-faint)]">{def.unit}</span>
+          <span className="text-[30px] font-bold text-[#0A3F73] tabular-nums leading-none">{value.toFixed(def.decimals)}</span>
+          <span className="text-[12px] text-[#5C7C9A]">{def.unit}</span>
         </div>
         <Sparkline data={series} color={def.spark} width={82} height={28} />
       </div>
@@ -75,15 +75,18 @@ export const LiveParametersPanel: React.FC<{
   const series = (k: MetricKey) => history.slice(-24).map((h) => h[k]);
 
   return (
-    <div className="bg-white border border-[var(--border)] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,32,58,0.04)] h-full flex flex-col">
+    <div className="h-full flex flex-col p-1">
       <div className="flex items-center justify-between pb-4 shrink-0">
-        <h2 className="font-headline text-[19px] font-bold text-[var(--navy)]">Live Drilling Parameters</h2>
+        <div className="flex items-center gap-2.5">
+          <h2 className="font-headline text-[17px] sm:text-[19px] font-bold uppercase tracking-wide text-[#0A3F73]">Live Drilling Parameters</h2>
+          <span className="h-[3px] w-7 rounded-full shrink-0" style={{ background: "#FF9D2E" }} />
+        </div>
         <span className={`inline-flex items-center gap-1.5 text-[11.5px] font-semibold ${playing ? "text-emerald-600" : "text-amber-600"}`}>
           <span className={`w-1.5 h-1.5 rounded-full ${playing ? "bg-emerald-500 oris-pulse" : "bg-amber-500"}`} />
           {playing ? "Live" : "Paused"}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-4 flex-1">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 flex-1">
         {METRICS.map((m) => (
           <MetricCard key={m.key} def={m} value={telemetry[m.key]} delta={delta(m.key)} series={series(m.key)} />
         ))}

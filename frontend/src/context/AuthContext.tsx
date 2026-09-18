@@ -161,7 +161,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // ── Initialize auth state on mount ──────────────────────────────────────
   useEffect(() => {
     if (!isSupabaseConfigured) {
-      // No Supabase configured → require manual login via hardcoded credentials
+      // No Supabase configured (local dev bypass) — every fresh load starts
+      // signed out, same as a real visitor hitting the site for the first
+      // time. The bypassed session still lives for the lifetime of this SPA
+      // instance (login() sets it in memory below) so client-side navigation
+      // after logging in stays authenticated; only a hard reload resets it.
+      localStorage.removeItem("oris_dev_bypass_profile");
       setStatus("unauthenticated");
       return;
     }
@@ -211,7 +216,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setError(null);
 
       if (!isSupabaseConfigured) {
-        setProfile({ ...DEV_PROFILE, email, full_name: email.split("@")[0] });
+        const devProfile = { ...DEV_PROFILE, email, full_name: email.split("@")[0] };
+        setProfile(devProfile);
         setStatus("authenticated");
         return { error: null };
       }
@@ -248,12 +254,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setError(null);
 
       if (!isSupabaseConfigured) {
-        setProfile({
+        const devProfile = {
           ...DEV_PROFILE,
           email,
           role: role as UserRole,
           full_name: fullName || "New Operator",
-        });
+        };
+        setProfile(devProfile);
         setStatus("authenticated");
         return { error: null };
       }

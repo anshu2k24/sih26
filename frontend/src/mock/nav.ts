@@ -22,7 +22,6 @@ export const navItems: NavItem[] = [
     label: "Intelligence",
     children: [
       { label: "Incidents & Risk", to: "/incidents", description: "Anomaly detection, hazards & predictions" },
-      { label: "Operational Analytics", to: "/analytics", description: "Trends, KPIs & performance" },
       { label: "RAG / AI Search", to: "/rag", description: "Ask questions across well knowledge" },
     ],
   },
