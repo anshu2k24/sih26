@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import { TopNav } from "./TopNav";
 import { Footer } from "./Footer";
-import { AskAIWidget } from "./AskAIWidget";
 import { useAuth } from "../../context/AuthContext";
+import { LiveTelemetryWidget } from "../documents/LiveTelemetryWidget";
+import { RagChatbotModal } from "../documents/RagChatbotModal";
 
 /**
  * Global shell: TopNav + routed content + footer, for every visitor —
@@ -15,12 +16,15 @@ import { useAuth } from "../../context/AuthContext";
  * so opening the site shows the real product, not an empty gate. Every
  * other protected route (which assumes a real session and operator data)
  * still shows a sign-in prompt in place of its content until logged in.
+ *
+ * Also hosts the persistent Live Telemetry Widget and ORIS Grounded RAG AI Assistant across all pages.
  */
 export const AppLayout: React.FC = () => {
   const { status } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const isPublicRoute = location.pathname === "/dashboard" || location.pathname === "/";
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   if (status === "initializing") {
     return (
@@ -58,7 +62,20 @@ export const AppLayout: React.FC = () => {
         )}
       </main>
       <Footer />
-      <AskAIWidget />
+
+      {/* Global Live Telemetry Feed & Grounded RAG Chatbot Modal across all pages */}
+      <LiveTelemetryWidget
+        onOpenChatbot={() => setIsChatOpen(true)}
+        isChatOpen={isChatOpen}
+      />
+      <RagChatbotModal
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        onViewDocFromCitation={(docId) => {
+          setIsChatOpen(false);
+          navigate("/documents", { state: { openDocId: docId } });
+        }}
+      />
     </div>
   );
 };

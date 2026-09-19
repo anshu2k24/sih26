@@ -102,6 +102,13 @@ app.include_router(auth_router)
 from ertmac.api.notifications_router import router as notifications_router
 app.include_router(notifications_router)
 
+# Register modular OCR & RAG digital documentation router
+try:
+    from backend.main import router as ocr_digital_docs_router
+    app.include_router(ocr_digital_docs_router)
+except Exception as _ocr_err:
+    logger.warning(f"Could not load modular OCR router: {_ocr_err}")
+
 # Register documents router (Phase 4)
 from ertmac.api.documents_router import router as documents_router
 app.include_router(documents_router)

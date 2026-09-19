@@ -1,0 +1,192 @@
+// Frontend API client for ORIS Modular OCR, Telemetry & Grounded RAG Assistant
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+
+export interface DocumentRecord {
+  id: string;
+  slNo?: number;
+  wellId?: string;
+  location?: string;
+  uploadedAt?: string;
+  status?: string;
+  remarks?: string;
+  depth?: string;
+  date?: string;
+  solution?: string;
+  fileType?: string;
+  fileName?: string;
+  fileSize?: string;
+  fileUrl?: string;
+  pageImages?: string[];
+  confidence?: number;
+  ocrData?: {
+    rawText?: string;
+    totalWords?: number;
+    pages?: number;
+    pageDetails?: any[];
+    pageImages?: string[];
+    parsed_fields?: Record<string, any>;
+  };
+}
+
+export const fetchDocumentRecords = async (): Promise<DocumentRecord[]> => {
+  const resp = await fetch(`${BACKEND_URL}/api/documents`);
+  if (!resp.ok) throw new Error(`Backend error: ${resp.status}`);
+  return await resp.json();
+};
+
+export const parseDocumentWithOcr = async (
+  file: File,
+  onProgress?: (p: { stage: string; progress: number; message: string }) => void
+): Promise<DocumentRecord> => {
+  if (onProgress) onProgress({ stage: 'uploading', progress: 20, message: 'Uploading to Page Splitter & Supabase Storage...' });
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  if (onProgress) onProgress({ stage: 'ocr', progress: 55, message: 'Running Modular OCR & adaptive preprocessing...' });
+
+  const resp = await fetch(`${BACKEND_URL}/api/ocr/parse`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.detail || `OCR failed (HTTP ${resp.status})`);
+  }
+
+  if (onProgress) onProgress({ stage: 'indexing', progress: 85, message: 'Indexing chunks into ChromaDB & BM25...' });
+  const result = await resp.json();
+  if (onProgress) onProgress({ stage: 'complete', progress: 100, message: 'Document parsed and indexed successfully!' });
+  return result;
+};
+
+export const parseBulkZipOrFiles = async (
+  filesOrZip: File[],
+  onBatchProgress?: (p: { currentFile: string; index: number; total: number; percentage: number }) => void
+): Promise<DocumentRecord[]> => {
+  const formData = new FormData();
+  Array.from(filesOrZip).forEach((f) => formData.append('files', f));
+
+  if (onBatchProgress) {
+    onBatchProgress({ currentFile: 'Splitting pages & scheduling batch queue...', index: 1, total: filesOrZip.length, percentage: 30 });
+  }
+
+  const resp = await fetch(`${BACKEND_URL}/api/ocr/parse-bulk`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.detail || `Bulk OCR failed (HTTP ${resp.status})`);
+  }
+
+  if (onBatchProgress) {
+    onBatchProgress({ currentFile: 'Indexed into vector store', index: filesOrZip.length, total: filesOrZip.length, percentage: 100 });
+  }
+  return await resp.json();
+};
+
+export const getBatchJobStatus = async (jobId: string) => {
+  const resp = await fetch(`${BACKEND_URL}/api/ingest/jobs/${jobId}`);
+  if (!resp.ok) return null;
+  return await resp.json();
+};
+
+export const searchTelemetry = async (
+  query: string,
+  { topK = 5, wellId = null, status = null, hybrid = true }: { topK?: number; wellId?: string | null; status?: string | null; hybrid?: boolean } = {}
+) => {
+  const params = new URLSearchParams({ q: query, top_k: String(topK), hybrid: String(hybrid) });
+  if (wellId) params.append('well_id', wellId);
+  if (status) params.append('status', status);
+
+  const resp = await fetch(`${BACKEND_URL}/api/search?${params.toString()}`);
+  if (!resp.ok) throw new Error(`Search failed: ${resp.status}`);
+  return await resp.json();
+};
+
+export const updateDocumentRecord = async (id: string, updatedFields: Record<string, any>): Promise<DocumentRecord> => {
+  const resp = await fetch(`${BACKEND_URL}/api/documents/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updatedFields),
+  });
+  if (!resp.ok) throw new Error(`Update failed: ${resp.status}`);
+  return await resp.json();
+};
+
+export const deleteDocumentRecord = async (id: string): Promise<boolean> => {
+  const resp = await fetch(`${BACKEND_URL}/api/documents/${id}`, { method: 'DELETE' });
+  return resp.ok;
+};
+
+export interface RagResponse {
+  answer: string;
+  sources?: Array<{
+    citation_id: string;
+    doc_id: string;
+    file_name: string;
+    page_number: number;
+    well_id?: string;
+    similarity?: number;
+    text_snippet?: string;
+  }>;
+}
+
+export const queryRagAssistant = async (query: string, wellId: string | null = null): Promise<RagResponse> => {
+  const payload: { query: string; wellId?: string } = { query };
+  if (wellId) payload.wellId = wellId;
+
+  const resp = await fetch(`${BACKEND_URL}/api/rag/query`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) throw new Error(`RAG Query failed: ${resp.status}`);
+  return await resp.json();
+};
+
+export const exportMlTrainingDataset = async (format = 'json', currentDocuments: DocumentRecord[] = []): Promise<Blob> => {
+  const fmt = format.toLowerCase().trim();
+  const resp = await fetch(`${BACKEND_URL}/api/ml/export?format=${fmt}`);
+  if (!resp.ok) throw new Error(`Export failed: ${resp.status}`);
+
+  const buffer = await resp.arrayBuffer();
+  const mimeType = fmt === 'pdf' ? 'application/pdf' : fmt === 'csv' ? 'text/csv' : 'application/json';
+  return new Blob([buffer], { type: mimeType });
+};
+
+export const getCloudConfig = async () => {
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/config`);
+    if (resp.ok) {
+      const data = await resp.json();
+      return {
+        supabaseUrl: data.supabase_url || '',
+        isLive: data.supabase_connected || false,
+        primaryModel: data.ocr_primary_model || 'nanonets/nanonets-ocr2-3b',
+        escalationModel: data.ocr_escalation_model || 'stepfun-ai/GOT-OCR2_0',
+        embeddingModel: data.embedding_model || 'all-MiniLM-L6-v2',
+        llmProvider: data.llm_provider || 'local',
+      };
+    }
+  } catch (e) {}
+  return { supabaseUrl: '', isLive: false };
+};
+
+export const clearAllDatabaseRecords = async () => {
+  const resp = await fetch(`${BACKEND_URL}/api/documents/clear`, {
+    method: 'POST',
+  });
+  if (!resp.ok) throw new Error(`Failed to clear database: ${resp.status}`);
+  return await resp.json();
+};
+
+export const sampleQuickPrompts = [
+  'What is the measured depth and mud weight for Well W-402-A?',
+  'List all wells currently under review or pending sign-off',
+  'Summarize the latest formation remarks and mud properties',
+  'Are there any gas kicks, lost circulation, or pressure anomalies reported?',
+];

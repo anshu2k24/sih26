@@ -16,6 +16,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { RAGSearchPage } from "./pages/RAGSearchPage";
 import { RiskPage } from "./pages/RiskPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import "./styles/ocr-components.css";
 
 import { getDeviceDefaultRoute } from "./utils/device";
 
@@ -66,7 +67,7 @@ export function App() {
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/rag" element={<RAGSearchPage />} />
+              <Route path="/rag" element={<Navigate to="/documents" replace />} />
 
               {/* Footer destinations without a dedicated workspace yet */}
               <Route path="/guidelines" element={<PlaceholderPage title="Operational Guidelines" description="Standard operating procedures and drilling operation guidelines for ORIS field personnel." />} />
