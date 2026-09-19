@@ -6,9 +6,10 @@ interface ConnectionPanelProps {
   onConnect: () => void;
   onDisconnect: () => void;
   isConnecting: boolean;
+  onSimulateBleAlert?: () => void;
 }
 
-export function ConnectionPanel({ state, onConnect, onDisconnect, isConnecting }: ConnectionPanelProps) {
+export function ConnectionPanel({ state, onConnect, onDisconnect, isConnecting, onSimulateBleAlert }: ConnectionPanelProps) {
   const isSecure = typeof window !== 'undefined' && window.isSecureContext === true;
 
   // Derive truthful status presentation
@@ -41,6 +42,16 @@ export function ConnectionPanel({ state, onConnect, onDisconnect, isConnecting }
             Web Bluetooth API is disabled by the browser on insecure HTTP origins.
             Access this application over a secure HTTPS domain to connect physical rig-floor safety beacons.
           </p>
+          {onSimulateBleAlert && (
+            <button
+              type="button"
+              className="conn-btn"
+              style={{ marginTop: 12, background: '#ef4444', color: '#ffffff', fontWeight: 'bold' }}
+              onClick={onSimulateBleAlert}
+            >
+              🚨 Trigger BLE Rig Hazard Alert (Demo)
+            </button>
+          )}
         </div>
       </div>
     );
@@ -56,6 +67,16 @@ export function ConnectionPanel({ state, onConnect, onDisconnect, isConnecting }
             This browser does not implement the Web Bluetooth API.
             Please use Google Chrome on Android or Microsoft Edge on Desktop.
           </p>
+          {onSimulateBleAlert && (
+            <button
+              type="button"
+              className="conn-btn"
+              style={{ marginTop: 12, background: '#ef4444', color: '#ffffff', fontWeight: 'bold' }}
+              onClick={onSimulateBleAlert}
+            >
+              🚨 Trigger BLE Rig Hazard Alert (Demo)
+            </button>
+          )}
         </div>
       </div>
     );
@@ -90,29 +111,42 @@ export function ConnectionPanel({ state, onConnect, onDisconnect, isConnecting }
       )}
 
       {/* Real Hardware Connect / Disconnect Buttons */}
-      {state.connected ? (
-        <button id="ble-disconnect-btn" className="conn-btn conn-btn--danger" onClick={onDisconnect}>
-          Disconnect Hardware Beacon
-        </button>
-      ) : (
-        <button
-          id="ble-connect-btn"
-          className="conn-btn conn-btn--primary"
-          onClick={onConnect}
-          disabled={isConnecting || state.lifecycle === 'CONNECTING'}
-        >
-          {isConnecting || state.lifecycle === 'CONNECTING' ? (
-            <>
-              <span className="conn-spinner" />
-              <span>Scanning for Nearby Beacon…</span>
-            </>
-          ) : (
-            <>
-              <span>📡</span> Connect Physical Safety Beacon
-            </>
-          )}
-        </button>
-      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {state.connected ? (
+          <button id="ble-disconnect-btn" className="conn-btn conn-btn--danger" onClick={onDisconnect}>
+            Disconnect Hardware Beacon
+          </button>
+        ) : (
+          <button
+            id="ble-connect-btn"
+            className="conn-btn conn-btn--primary"
+            onClick={onConnect}
+            disabled={isConnecting || state.lifecycle === 'CONNECTING'}
+          >
+            {isConnecting || state.lifecycle === 'CONNECTING' ? (
+              <>
+                <span className="conn-spinner" />
+                <span>Scanning for Nearby Beacon…</span>
+              </>
+            ) : (
+              <>
+                <span>📡</span> Connect Physical Safety Beacon
+              </>
+            )}
+          </button>
+        )}
+
+        {onSimulateBleAlert && (
+          <button
+            type="button"
+            className="conn-btn"
+            style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', fontWeight: 'bold' }}
+            onClick={onSimulateBleAlert}
+          >
+            🚨 Trigger BLE Rig Hazard Alert (Demo)
+          </button>
+        )}
+      </div>
     </div>
   );
 }

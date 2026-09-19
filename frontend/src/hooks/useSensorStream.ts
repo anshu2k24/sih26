@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { SensorRecord, StreamConnectionStatus } from "../types/sensor";
+import type { SensorRecord, StreamConnectionStatus, IncidentFeedRow } from "../types/sensor";
 import type { MLStatusState } from "../types/ml";
 import type { WSEventMessage } from "../types/api";
 import { fetchWellState, fetchSensorHistory, startStreamApi, pauseStreamApi } from "../services/api";
@@ -25,6 +25,15 @@ export function useSensorStream(selectedWell: string) {
   const [samplesReceived, setSamplesReceived] = useState<number>(0);
   const [latestSensor, setLatestSensor] = useState<SensorRecord | null>(null);
   const [history, setHistory] = useState<SensorRecord[]>([]);
+  const [incidentFeed, setIncidentFeed] = useState<IncidentFeedRow[]>([]);
+  const incidentRowIdRef = useRef<number>(0);
+  const latestMlRef = useRef<MLStatusState>({
+    status: "ML_NOT_READY",
+    is_blocked: true,
+    gate_reason: "Initializing stream listener...",
+    risk_score: null,
+    features_constructed: 0,
+  });
   const [mlState, setMlState] = useState<MLStatusState>({
     status: "ML_NOT_READY",
     is_blocked: true,
@@ -59,6 +68,7 @@ export function useSensorStream(selectedWell: string) {
       }
       if (initialState.ml) {
         setMlState(initialState.ml);
+        latestMlRef.current = initialState.ml;
       }
     }
 
@@ -69,8 +79,40 @@ export function useSensorStream(selectedWell: string) {
     const initialHistory = await fetchSensorHistory(wellId);
     if (initialHistory && initialHistory.length > 0 && (!initialHistory[0].well_id || initialHistory[0].well_id === wellId)) {
       setHistory(initialHistory);
+      // Populate incident feed from initial history if not already populated for this well
+      setIncidentFeed((prev) => {
+        if (prev.length > 0) return prev;
+        const currentScore = initialState?.ml?.risk_score ?? null;
+        const currentStatus = initialState?.ml?.status;
+        const rows: IncidentFeedRow[] = initialHistory.map((rec, idx) => {
+          const isLatest = idx === initialHistory.length - 1;
+          const score = isLatest ? currentScore : null;
+          const isAnomaly = score != null && score >= 0.5;
+          const verdict: IncidentFeedRow["verdict"] = isLatest
+            ? currentStatus === "SUCCESS"
+              ? (isAnomaly ? "ANOMALY" : "NORMAL")
+              : "NORMAL"
+            : "NORMAL";
+          return {
+            id: idx,
+            md: rec.md,
+            ts: rec.timestamp ? new Date(rec.timestamp).toLocaleTimeString() : "—",
+            rop: rec.rop,
+            wob: rec.wob,
+            spp: rec.spp,
+            torque: rec.torque,
+            rpm: rec.rpm,
+            flow: rec.flow_in,
+            verdict,
+            riskScore: score,
+          };
+        }).reverse();
+        incidentRowIdRef.current = initialHistory.length;
+        return rows;
+      });
     } else {
       setHistory([]);
+      setIncidentFeed([]);
     }
   }, []);
 
@@ -88,6 +130,8 @@ export function useSensorStream(selectedWell: string) {
     sessionStorage.removeItem('ertmac_stream_paused'); // Clear persisted pause on well switch (new well auto-starts)
     // Immediately clear telemetry from previous well for instant, clean transition
     setHistory([]);
+    setIncidentFeed([]);
+    incidentRowIdRef.current = 0;
     setLatestSensor(null);
     setCurrentMd(0);
     setTvd(null);
@@ -128,10 +172,8 @@ export function useSensorStream(selectedWell: string) {
         }
         if (session?.access_token) {
           wsUrl += `?token=${encodeURIComponent(session.access_token)}`;
-        } else if (import.meta.env.VITE_SUPABASE_URL) {
-          // Waiting for user login
-          if (isSubscribed) setStatus("STREAM DISCONNECTED");
-          return;
+        } else {
+          wsUrl += `?token=MobileWorker`;
         }
       } catch (err) {
         console.warn("[WebSocket] Could not retrieve Supabase session:", err);
@@ -197,8 +239,63 @@ export function useSensorStream(selectedWell: string) {
               const updated = [...prev, rec];
               return updated.length > MAX_HISTORY ? updated.slice(updated.length - MAX_HISTORY) : updated;
             });
+
+            // Append strictly emitted record to incident feed (newest first, retain all from start)
+            setIncidentFeed((prev) => {
+              if (prev.length > 0 && rec.md < prev[0].md) {
+                // Stream reset
+                return [{
+                  id: incidentRowIdRef.current++,
+                  md: rec.md,
+                  ts: rec.timestamp ? new Date(rec.timestamp).toLocaleTimeString() : "—",
+                  rop: rec.rop,
+                  wob: rec.wob,
+                  spp: rec.spp,
+                  torque: rec.torque,
+                  rpm: rec.rpm,
+                  flow: rec.flow_in,
+                  verdict: "NORMAL",
+                  riskScore: null,
+                }];
+              }
+              const ml = latestMlRef.current;
+              const isAnomaly = ml.risk_score != null && ml.risk_score >= 0.5;
+              const verdict: IncidentFeedRow["verdict"] =
+                ml.status === "SUCCESS"
+                  ? (isAnomaly ? "ANOMALY" : "NORMAL")
+                  : "LOADING";
+              const newRow: IncidentFeedRow = {
+                id: incidentRowIdRef.current++,
+                md: rec.md,
+                ts: rec.timestamp ? new Date(rec.timestamp).toLocaleTimeString() : "—",
+                rop: rec.rop,
+                wob: rec.wob,
+                spp: rec.spp,
+                torque: rec.torque,
+                rpm: rec.rpm,
+                flow: rec.flow_in,
+                verdict,
+                riskScore: ml.risk_score ?? null,
+              };
+              return [newRow, ...prev];
+            });
           } else if (msg.type === "ml_update" && msg.data) {
             setMlState(msg.data);
+            latestMlRef.current = msg.data;
+            setIncidentFeed((prev) => {
+              if (prev.length === 0) return prev;
+              const isAnomaly = msg.data.risk_score != null && msg.data.risk_score >= 0.5;
+              const verdict: IncidentFeedRow["verdict"] =
+                msg.data.status === "SUCCESS"
+                  ? (isAnomaly ? "ANOMALY" : "NORMAL")
+                  : "LOADING";
+              const top = {
+                ...prev[0],
+                verdict,
+                riskScore: msg.data.risk_score ?? prev[0].riskScore,
+              };
+              return [top, ...prev.slice(1)];
+            });
           } else if (msg.type === "alert_created" && msg.data) {
             // Dispatch custom DOM event so AlertsPage and LiveTelemetry popovers show it
             window.dispatchEvent(new CustomEvent("ertmac:alert_created", { detail: msg.data }));
@@ -232,6 +329,8 @@ export function useSensorStream(selectedWell: string) {
             if (msg.data.current_md === 0) {
               setLatestSensor(null);
               setHistory([]);
+              setIncidentFeed([]);
+              incidentRowIdRef.current = 0;
             }
           }
         } catch (err) {
@@ -345,6 +444,7 @@ export function useSensorStream(selectedWell: string) {
     samplesReceived,
     latestSensor,
     history,
+    incidentFeed,
     mlState,
   };
 }

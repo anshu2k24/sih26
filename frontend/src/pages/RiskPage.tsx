@@ -4,9 +4,9 @@ import { RiskCenter } from "../components/risk/RiskCenter";
 import { Activity, Radio, AlertTriangle } from "lucide-react";
 
 export const RiskPage: React.FC = () => {
-  const { mlState, selectedWell, latestSensor, currentMd, samplesReceived } = useActiveWell();
+  const { mlState, selectedWell, latestSensor, currentMd, samplesReceived, incidentFeed } = useActiveWell();
   const isActive = mlState.status === "SUCCESS" && !mlState.is_blocked;
-  const isAnomaly = isActive && mlState.risk_score === 1.0;
+  const isAnomaly = isActive && (mlState.risk_score != null && mlState.risk_score >= 0.5);
 
   return (
     <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-7">
@@ -46,7 +46,14 @@ export const RiskPage: React.FC = () => {
       </div>
 
       {/* ── Main Risk Center Component ── */}
-      <RiskCenter mlState={mlState} latestSensor={latestSensor} currentMd={currentMd} samplesReceived={samplesReceived} />
+      <RiskCenter
+        mlState={mlState}
+        latestSensor={latestSensor}
+        currentMd={currentMd}
+        samplesReceived={samplesReceived}
+        incidentFeed={incidentFeed}
+        selectedWell={selectedWell}
+      />
     </div>
   );
 };

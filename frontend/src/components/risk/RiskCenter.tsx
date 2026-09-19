@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { MLStatusState } from "../../types/ml";
 import {
-  Activity, Radio, AlertTriangle, CheckCircle2, Database, Clock, Cpu, Gauge,
+  Activity, Radio, AlertTriangle, CheckCircle2, Database, Clock, Cpu, Gauge, Loader2,
 } from "lucide-react";
 
 interface RiskCenterProps {
@@ -9,6 +9,8 @@ interface RiskCenterProps {
   latestSensor?: Record<string, any> | null;
   currentMd?: number;
   samplesReceived?: number;
+  incidentFeed?: FeedRow[];
+  selectedWell?: string;
 }
 
 // ── Risk gauge — light arc on the navy panel, green/amber/red by severity ──
@@ -66,7 +68,7 @@ function LiveValue({ value, unit = "", fmt = 1, className = "" }: { value?: numb
   );
 }
 
-interface FeedRow {
+export interface FeedRow {
   id: number;
   md: number;
   ts: string;
@@ -77,9 +79,8 @@ interface FeedRow {
   rpm?: number | null;
   flow?: number | null;
   verdict: "ANOMALY" | "NORMAL" | "LOADING";
+  riskScore?: number | null;
 }
-
-const MAX_FEED = 60;
 
 const CHANNELS: { key: keyof FeedRow; label: string }[] = [
   { key: "spp", label: "SPP" },
@@ -145,19 +146,33 @@ function KpiCard({
   );
 }
 
-export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, currentMd, samplesReceived }) => {
+export const RiskCenter: React.FC<RiskCenterProps> = ({
+  mlState,
+  latestSensor,
+  currentMd,
+  samplesReceived,
+  incidentFeed: contextFeed,
+  selectedWell,
+}) => {
   const isActive = mlState.status === "SUCCESS" && !mlState.is_blocked;
-  const isAnomaly = isActive && mlState.risk_score === 1.0;
   const riskScore = mlState.risk_score ?? 0;
+  // Anomaly defined when riskScore >= 0.5 (continuous calibrated anomaly probability)
+  const isAnomaly = isActive && riskScore >= 0.5;
 
-  const [feed, setFeed] = useState<FeedRow[]>([]);
+  const [localFeed, setLocalFeed] = useState<FeedRow[]>([]);
   const rowId = useRef(0);
 
+  // If contextFeed is provided (persistent in ActiveWellContext), use it! Otherwise fallback to local.
+  const feed = (contextFeed && contextFeed.length > 0) ? contextFeed : localFeed;
+
+  // Local fallback if mounted standalone without ActiveWellContext feed
   useEffect(() => {
+    if (contextFeed && contextFeed.length > 0) return;
     if (!latestSensor || !latestSensor.md) return;
+    const isRowAnomaly = mlState.status === "SUCCESS" && (mlState.risk_score != null && mlState.risk_score >= 0.5);
     const verdict: FeedRow["verdict"] =
       mlState.status === "SUCCESS"
-        ? mlState.risk_score === 1.0 ? "ANOMALY" : "NORMAL"
+        ? isRowAnomaly ? "ANOMALY" : "NORMAL"
         : "LOADING";
 
     const row: FeedRow = {
@@ -171,10 +186,45 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
       rpm: latestSensor.rpm,
       flow: latestSensor.flow_in,
       verdict,
+      riskScore: mlState.risk_score ?? null,
     };
-    setFeed((prev) => [row, ...prev].slice(0, MAX_FEED));
-  }, [latestSensor?.md]);
+    setLocalFeed((prev) => [row, ...prev]);
+  }, [latestSensor?.md, contextFeed, mlState]);
 
+  // Autoload on scroll:
+  // Starts by displaying the most recent 10 samples.
+  // As user scrolls down, older samples autoload automatically (no button needed).
+  const [visibleCount, setVisibleCount] = useState<number>(10);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Autoload more on scroll when nearing bottom of the table
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    if (scrollHeight - scrollTop - clientHeight < 80) {
+      if (visibleCount < feed.length) {
+        setVisibleCount((prev) => Math.min(prev + 10, feed.length));
+      }
+    }
+  };
+
+  // IntersectionObserver to autoload when sentinel comes into view near the bottom
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((prev) => (prev < feed.length ? Math.min(prev + 10, feed.length) : prev));
+        }
+      },
+      { root: scrollContainerRef.current, rootMargin: "60px", threshold: 0.1 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [feed.length, visibleCount]);
+
+  const displayedRows = feed.slice(0, visibleCount);
   const anomalyCount = useMemo(() => feed.filter((r) => r.verdict === "ANOMALY").length, [feed]);
   const anomalyRate = feed.length > 0 ? Math.round((anomalyCount / feed.length) * 100) : 0;
   const totalSamples = samplesReceived ?? feed.length;
@@ -208,14 +258,23 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
         {/* LEFT — Live Telemetry Feed */}
         <div className="lg:col-span-7 bg-white border border-[var(--border)] rounded-2xl overflow-hidden shadow-[0_1px_4px_rgba(16,32,58,0.04)]">
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border)] flex-wrap gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2 h-2 rounded-full bg-[var(--orange)] animate-pulse" />
               <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--navy)]">Live Telemetry Feed</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] font-semibold">
-                {feed.length} samples
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                REAL DATA · {selectedWell || "Well 15/9-F-15"} (Equinor Volve)
               </span>
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[var(--surface-2)] border border-[var(--border)] text-[var(--navy)] font-bold">
+                Showing {Math.min(visibleCount, feed.length)} of {feed.length} samples
+              </span>
+              {visibleCount < feed.length && (
+                <span className="text-[10px] text-[var(--text-muted)] italic hidden sm:inline">
+                  (scroll down to autoload previous)
+                </span>
+              )}
             </div>
-            <span className="text-[11px] text-[var(--text-muted)]">Isolation Forest scoring every tick</span>
+            <span className="text-[11px] text-[var(--text-muted)]">Isolation Forest scoring · Persistent history</span>
           </div>
 
           <div className="grid grid-cols-9 gap-0 px-4 py-2.5 border-b border-[var(--border)] bg-[var(--surface-2)] text-[10px] font-bold uppercase tracking-wider text-[var(--text-faint)]">
@@ -230,42 +289,66 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
             <span className="text-right">Verdict</span>
           </div>
 
-          <div className="max-h-[420px] overflow-y-auto">
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleScroll}
+            className="max-h-[420px] overflow-y-auto relative"
+          >
             {feed.length === 0 ? (
               <div className="flex items-center justify-center py-16 text-[13px] text-[var(--text-faint)]">
                 Waiting for stream data...
               </div>
             ) : (
-              feed.map((row, idx) => {
-                const isNew = idx === 0;
-                const rowAnomaly = row.verdict === "ANOMALY";
-                return (
-                  <div
-                    key={row.id}
-                    className="grid grid-cols-9 gap-0 px-4 py-2.5 text-[12.5px] border-b border-[var(--border)] transition-colors duration-300"
-                    style={{
-                      background: rowAnomaly ? "rgba(239,68,68,0.06)" : isNew ? "rgba(16,185,129,0.06)" : "transparent",
-                      borderLeft: `3px solid ${rowAnomaly ? "var(--crit)" : "transparent"}`,
-                    }}
-                  >
-                    <span className="text-[var(--text-muted)]">{row.ts}</span>
-                    <span className="font-bold" style={{ color: "var(--orange)" }}>{row.md.toFixed(1)}</span>
-                    <span className="text-[var(--text)]">{row.rop != null ? row.rop.toFixed(1) : "—"}</span>
-                    <span className="text-[var(--text)]">{row.wob != null ? row.wob.toFixed(1) : "—"}</span>
-                    <span className="text-[var(--text)]">{row.spp != null ? row.spp.toFixed(1) : "—"}</span>
-                    <span className="text-[var(--text)]">{row.torque != null ? row.torque.toFixed(2) : "—"}</span>
-                    <span className="text-[var(--text)]">{row.rpm != null ? Math.round(row.rpm) : "—"}</span>
-                    <span className="text-[var(--text)]">{row.flow != null ? Math.round(row.flow) : "—"}</span>
-                    <span
-                      className="text-right font-bold flex items-center justify-end gap-1"
-                      style={{ color: rowAnomaly ? "var(--crit)" : row.verdict === "NORMAL" ? "var(--ok)" : "var(--text-faint)" }}
+              <>
+                {displayedRows.map((row, idx) => {
+                  const isNew = idx === 0;
+                  const rowAnomaly = row.verdict === "ANOMALY";
+                  return (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-9 gap-0 px-4 py-2.5 text-[12.5px] border-b border-[var(--border)] transition-colors duration-300"
+                      style={{
+                        background: rowAnomaly ? "rgba(239,68,68,0.06)" : isNew ? "rgba(16,185,129,0.06)" : "transparent",
+                        borderLeft: `3px solid ${rowAnomaly ? "var(--crit)" : "transparent"}`,
+                      }}
                     >
-                      {rowAnomaly ? <AlertTriangle className="w-3.5 h-3.5" /> : row.verdict === "NORMAL" ? <CheckCircle2 className="w-3.5 h-3.5" /> : null}
-                      {rowAnomaly ? "ANOMALY" : row.verdict === "NORMAL" ? "NORMAL" : "…"}
-                    </span>
+                      <span className="text-[var(--text-muted)]">{row.ts}</span>
+                      <span className="font-bold font-mono" style={{ color: "var(--orange)" }}>{row.md.toFixed(2)}</span>
+                      <span className="text-[var(--text)] font-mono">{row.rop != null ? row.rop.toFixed(1) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.wob != null ? row.wob.toFixed(2) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.spp != null ? row.spp.toFixed(1) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.torque != null ? row.torque.toFixed(2) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.rpm != null ? row.rpm.toFixed(1) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.flow != null ? row.flow.toFixed(1) : "—"}</span>
+                      <span
+                        className="text-right font-bold flex items-center justify-end gap-1"
+                        style={{ color: rowAnomaly ? "var(--crit)" : row.verdict === "NORMAL" ? "var(--ok)" : "var(--text-faint)" }}
+                      >
+                        {rowAnomaly ? <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> : row.verdict === "NORMAL" ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : null}
+                        <span>{rowAnomaly ? "ANOMALY" : row.verdict === "NORMAL" ? "NORMAL" : "…"}</span>
+                        {row.riskScore != null && (
+                          <span className="text-[10px] font-mono font-medium opacity-75 ml-0.5">
+                            ({(row.riskScore * 100).toFixed(0)}%)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+                {visibleCount < feed.length ? (
+                  <div
+                    ref={sentinelRef}
+                    className="py-2.5 px-4 text-center text-[11px] text-[var(--blue)] font-medium bg-[var(--surface-2)]/60 flex items-center justify-center gap-2 border-b border-[var(--border)] animate-pulse"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>Autoloading previous samples... ({displayedRows.length} of {feed.length})</span>
                   </div>
-                );
-              })
+                ) : feed.length > 0 ? (
+                  <div className="py-2 px-4 text-center text-[10.5px] text-[var(--text-faint)] bg-[var(--surface-2)]/30 border-b border-[var(--border)]">
+                    All {feed.length} stream samples loaded from start
+                  </div>
+                ) : null}
+              </>
             )}
           </div>
         </div>
@@ -290,8 +373,10 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
                     <div className={`text-[17px] font-extrabold ${isAnomaly ? "text-red-300" : "text-emerald-300"}`}>
                       {isAnomaly ? "ANOMALY" : "NORMAL"}
                     </div>
-                    <div className="text-[12px] text-white/70 mt-0.5">
-                      Risk score: <span className="font-bold text-amber-300">{riskScore.toFixed(2)}</span>
+                    <div className="text-[12px] text-white/80 mt-0.5 flex items-center justify-center gap-1.5">
+                      <span>Risk score:</span>
+                      <span className="font-bold text-amber-300 text-[13.5px]">{(riskScore * 100).toFixed(1)}%</span>
+                      <span className="text-white/40 text-[10.5px]">({riskScore.toFixed(3)})</span>
                     </div>
                   </div>
                 </div>

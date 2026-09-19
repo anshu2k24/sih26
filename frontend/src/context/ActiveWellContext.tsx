@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import type { WellItem } from "../types/api";
-import type { SensorRecord, StreamConnectionStatus } from "../types/sensor";
+import type { SensorRecord, StreamConnectionStatus, IncidentFeedRow } from "../types/sensor";
 import type { MLStatusState } from "../types/ml";
 import { fetchWells } from "../services/api";
 import { useSensorStream } from "../hooks/useSensorStream";
@@ -21,6 +21,7 @@ interface ActiveWellContextType {
   samplesReceived: number;
   latestSensor: SensorRecord | null;
   history: SensorRecord[];
+  incidentFeed: IncidentFeedRow[];
   mlState: MLStatusState;
 }
 

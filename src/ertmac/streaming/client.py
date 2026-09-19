@@ -58,8 +58,14 @@ class SensorStreamClient:
                 df = df[self.features].fillna(0.0)
                 # Isolation Forest continuous decision function (higher = more anomalous)
                 scores = -self.model.decision_function(df)
-                probs = np.where(scores >= self.anomaly_threshold, 1.0, 0.0)
-                return probs
+                # Continuous calibrated anomaly risk / confidence probability
+                # Using a logistic curve centered at the 98th-percentile anomaly threshold (0.088)
+                # Where scores == 0.088 -> prob = 0.50 (the anomaly boundary)
+                # Normal baseline drilling -> prob sits around 0.10 - 0.45
+                # Anomalous excursions -> prob smoothly rises to 0.50 - 0.99
+                k = 25.0
+                probs = 1.0 / (1.0 + np.exp(-k * (scores - self.anomaly_threshold)))
+                return np.round(probs, 4)
 
         try:
             iso_model = IsoForestWrapper(

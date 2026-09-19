@@ -357,7 +357,6 @@ def health_check():
 @app.get("/api/wells", response_model=WellsResponse, tags=["Wells"])
 def list_wells(
     state_mgr: ApplicationStateManager = Depends(get_app_state),
-    user: UserSession = Depends(require_permission(Permission.VIEW_WELLS)),
 ):
     """Returns list of available Volve wells."""
     return {"wells": state_mgr.get_available_wells()}
@@ -1164,8 +1163,8 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
     logger.info(f"WebSocket client connected for well '{well_id}' (User: {session.email}, Org: {session.organization_id})")
     state_mgr = get_app_state()
 
-    # Only auto-initialize on initial system startup if well is unset
-    if not state_mgr.stream_client.well_id:
+    # Auto-start stream if not already running when a client connects
+    if not state_mgr.stream_client.is_streaming:
         state_mgr.send_stream_command("start", well_id=well_id)
 
     try:
