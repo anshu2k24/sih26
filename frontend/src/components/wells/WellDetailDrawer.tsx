@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   X,
@@ -13,6 +13,9 @@ import {
   Compass,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw,
 } from "lucide-react";
 import type { WellItem } from "../../types/api";
 import type { NearbyEvent, EventsResponse } from "../../types/events";
@@ -39,23 +42,62 @@ export const WellDetailDrawer: React.FC<WellDetailDrawerProps> = ({ well, onClos
 
   const [events, setEvents] = useState<NearbyEvent[]>([]);
   const [loadingEvents, setLoadingEvents] = useState<boolean>(false);
+  const [isUpdating, setIsUpdating] = useState<boolean>(false);
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+
+  const lastFetchedWellRef = useRef<string | null>(null);
+  const lastFetchedMdRef = useRef<number | null>(null);
 
   const isActive = well ? well.well_id === selectedWell : false;
 
+  // Quantize depth to 25-meter buckets to prevent 1 Hz re-fetch jitter during live streaming
+  const depthBucket = Math.floor((isActive && currentMd > 0 ? currentMd : 3000) / 25) * 25;
+
   useEffect(() => {
     if (!well) return;
-    setLoadingEvents(true);
-    fetchOffsetEvents(well.well_id, isActive && currentMd > 0 ? currentMd : 3000, 1500)
+
+    const targetMd = isActive && currentMd > 0 ? currentMd : 3000;
+    const wellChanged = lastFetchedWellRef.current !== well.well_id;
+
+    if (wellChanged) {
+      setEvents([]);
+      setLoadingEvents(true);
+      setExpandedIdx(null);
+    } else if (events.length > 0) {
+      setIsUpdating(true);
+    } else {
+      setLoadingEvents(true);
+    }
+
+    lastFetchedWellRef.current = well.well_id;
+    lastFetchedMdRef.current = targetMd;
+
+    let active = true;
+
+    fetchOffsetEvents(well.well_id, targetMd, 1500)
       .then((res: EventsResponse | null) => {
+        if (!active) return;
         if (res && res.nearby_events) {
           setEvents(res.nearby_events);
         } else {
           setEvents([]);
         }
       })
-      .catch(() => setEvents([]))
-      .finally(() => setLoadingEvents(false));
-  }, [well, isActive, currentMd]);
+      .catch(() => {
+        if (!active) return;
+        setEvents([]);
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingEvents(false);
+          setIsUpdating(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [well?.well_id, isActive, depthBucket]);
 
   if (!well) return null;
 
@@ -271,12 +313,20 @@ export const WellDetailDrawer: React.FC<WellDetailDrawerProps> = ({ well, onClos
                   Verified Offset Incidents &amp; DDR Episodes
                 </h3>
               </div>
-              <span className="text-[11px] font-semibold text-[var(--text-faint)]">
-                {events.length} Historical Records
-              </span>
+              <div className="flex items-center gap-2">
+                {isUpdating && (
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--blue)]">
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                    Syncing...
+                  </span>
+                )}
+                <span className="text-[11px] font-semibold text-[var(--text-faint)]">
+                  {events.length} Historical Records
+                </span>
+              </div>
             </div>
 
-            {loadingEvents ? (
+            {loadingEvents && events.length === 0 ? (
               <div className="py-8 text-center text-[12px] text-[var(--text-muted)] bg-[var(--surface-2)] rounded-lg border border-[var(--border)]">
                 Loading verified Daily Drilling Reports...
               </div>
@@ -285,32 +335,65 @@ export const WellDetailDrawer: React.FC<WellDetailDrawerProps> = ({ well, onClos
                 No offset drilling incidents recorded within 1,500m proximity.
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-                {events.map((ev, idx) => (
-                  <div
-                    key={`${ev.offset_wellbore}-${ev.onset_md}-${idx}`}
-                    className="p-3 rounded-lg border border-[var(--border)] bg-white hover:border-[var(--blue)] hover:shadow-sm transition-all"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                        <span className="text-[12.5px] font-bold text-[var(--navy)]">
-                          {ev.event_type}
-                        </span>
+              <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
+                {events.map((ev, idx) => {
+                  const isExpanded = expandedIdx === idx;
+                  return (
+                    <div
+                      key={`${ev.source_ddr_record || ""}-${ev.offset_wellbore}-${ev.onset_md || 0}-${ev.event_type}-${idx}`}
+                      onClick={() => setExpandedIdx(isExpanded ? null : idx)}
+                      className={`p-3 rounded-lg border transition-all cursor-pointer ${
+                        isExpanded
+                          ? "border-[var(--blue)] bg-blue-50/20 shadow-sm"
+                          : "border-[var(--border)] bg-white hover:border-[var(--blue)] hover:shadow-sm"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                          <span className="text-[12.5px] font-bold text-[var(--navy)]">
+                            {ev.event_type}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-semibold text-[var(--blue)] bg-blue-50 px-2 py-0.5 rounded">
+                            MD {ev.onset_md ? ev.onset_md.toFixed(0) : "N/A"} m
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5 text-[var(--text-faint)] shrink-0" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5 text-[var(--text-faint)] shrink-0" />
+                          )}
+                        </div>
                       </div>
-                      <span className="font-mono text-[11px] font-semibold text-[var(--blue)] bg-blue-50 px-2 py-0.5 rounded">
-                        MD {ev.onset_md ? ev.onset_md.toFixed(0) : "N/A"} m
-                      </span>
+                      <p
+                        className={`text-[12px] text-[var(--text-muted)] mt-1.5 leading-relaxed ${
+                          isExpanded ? "" : "line-clamp-2"
+                        }`}
+                      >
+                        {ev.primary_evidence || ev.event_type}
+                      </p>
+                      {isExpanded && (ev.mitigation || ev.resolution) && (
+                        <div className="mt-2.5 pt-2 border-t border-[var(--border)] space-y-1.5">
+                          {ev.mitigation && (
+                            <div className="text-[11.5px] text-emerald-900 bg-emerald-50/80 p-2 rounded border border-emerald-200">
+                              <span className="font-bold">Mitigation Action:</span> {ev.mitigation}
+                            </div>
+                          )}
+                          {ev.resolution && (
+                            <div className="text-[11.5px] text-blue-900 bg-blue-50/80 p-2 rounded border border-blue-200">
+                              <span className="font-bold">Resolution:</span> {ev.resolution}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-2 flex items-center justify-between text-[10.5px] text-[var(--text-faint)]">
+                        <span>Source: {ev.source_ddr_record || "Equinor Volve DDR"}</span>
+                        <span>Offset Well: {ev.offset_wellbore}</span>
+                      </div>
                     </div>
-                    <p className="text-[12px] text-[var(--text-muted)] mt-1.5 leading-relaxed line-clamp-2">
-                      {ev.primary_evidence || ev.event_type}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between text-[10.5px] text-[var(--text-faint)]">
-                      <span>Source: {ev.source_ddr_record || "Equinor Volve DDR"}</span>
-                      <span>Offset Well: {ev.offset_wellbore}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
