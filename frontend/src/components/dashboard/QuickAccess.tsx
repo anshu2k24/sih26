@@ -1,39 +1,17 @@
 import React, { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Radio, Map, Database, ShieldAlert, Bell, FileText, ArrowUpRight } from "lucide-react";
-import { useActiveWell } from "../../context/ActiveWellContext";
+import { ArrowUpRight } from "lucide-react";
 
 /**
- * "Operational Sections" — a bento-style grid of colour-coded navigation
- * tiles. Each tile is light by default with a huge translucent numeral in
- * the corner; on hover it flips to a dark, saturated version of its own
- * hue (icon/text/numeral all going light-on-dark) rather than just lifting
- * with a shadow. The "Live Telemetry" tile is the featured, taller anchor
- * on the left, matching the reference composition.
+ * "Oil Field Operations" — full-bleed control-room hero section: brand row +
+ * "SYSTEM ONLINE" status top, a centered eyebrow/headline mid-section, six
+ * equal-width section tiles in a row (numbered, red accent underline that
+ * lights up solid on hover), and a bottom info strip — cloned from the
+ * reference composition.
  */
-
-interface Tone {
-  bg: string; bgHover: string;
-  icon: string; iconHover: string;
-  numeral: string; numeralHover: string;
-}
-
-// Icons are always a dark neutral on the tinted background (matching the
-// reference), not per-hue accent colours — only the background/numeral
-// carry the tile's colour identity.
-const ICON = "rgba(15,23,42,0.65)";
-const TONES: Record<string, Tone> = {
-  blue:   { bg: "#AFCFF7", bgHover: "#0B2A4A", icon: ICON, iconHover: "#FFFFFF", numeral: "rgba(15,23,42,0.20)", numeralHover: "rgba(255,255,255,0.14)" },
-  teal:   { bg: "#A6E6D6", bgHover: "#0F5C56", icon: ICON, iconHover: "#FFFFFF", numeral: "rgba(15,23,42,0.20)", numeralHover: "rgba(255,255,255,0.14)" },
-  purple: { bg: "#D3C3F5", bgHover: "#4C1D95", icon: ICON, iconHover: "#FFFFFF", numeral: "rgba(15,23,42,0.20)", numeralHover: "rgba(255,255,255,0.14)" },
-  green:  { bg: "#B3E6BE", bgHover: "#14532D", icon: ICON, iconHover: "#FFFFFF", numeral: "rgba(15,23,42,0.20)", numeralHover: "rgba(255,255,255,0.14)" },
-  orange: { bg: "#F7CD91", bgHover: "#92400E", icon: ICON, iconHover: "#FFFFFF", numeral: "rgba(15,23,42,0.20)", numeralHover: "rgba(255,255,255,0.14)" },
-  pink:   { bg: "#F6BEDA", bgHover: "#831843", icon: ICON, iconHover: "#FFFFFF", numeral: "rgba(15,23,42,0.20)", numeralHover: "rgba(255,255,255,0.14)" },
-};
 
 interface Module {
   to: string; num: string; label: string; desc: string;
-  Icon: React.FC<any>; tone: Tone; meta?: string; dot?: string; featured?: boolean;
 }
 
 // Module-level (not defined inside QuickAccess's render body) — an inline
@@ -41,54 +19,44 @@ interface Module {
 // of QuickAccess (which happens often, driven by live telemetry context),
 // forcibly remounting every tile and wiping its `hovered` state before a
 // human could ever see the hover effect land.
-const Tile: React.FC<{ m: Module; className?: string }> = ({ m, className = "" }) => {
+const Tile: React.FC<{ m: Module }> = ({ m }) => {
   const [hovered, setHovered] = useState(false);
-  const t = m.tone;
   return (
     <NavLink
       to={m.to}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={"relative overflow-hidden p-4 flex flex-col justify-between transition-colors duration-300 " + className}
-      style={{ background: hovered ? t.bgHover : t.bg }}
+      className="relative overflow-hidden p-4 sm:p-5 flex flex-col justify-between min-h-[190px] sm:min-h-[220px] border-r border-white/10 last:border-r-0 transition-colors duration-300"
+      style={{ background: hovered ? "rgba(255,255,255,0.06)" : "transparent" }}
     >
-      {/* huge translucent numeral, top-right */}
-      <span
-        className="absolute -top-1 right-2 text-[44px] sm:text-[52px] font-extrabold leading-none select-none pointer-events-none transition-colors duration-300"
-        style={{ color: hovered ? t.numeralHover : t.numeral }}
-      >
-        {m.num}
-      </span>
-
-      {/* top row: icon + arrow affordance */}
+      {/* top row: numeral + arrow affordance */}
       <div className="relative flex items-start justify-between">
-        <m.Icon className="w-5 h-5 transition-colors duration-300" style={{ color: hovered ? t.iconHover : t.icon }} strokeWidth={2} />
+        <span className="text-[13px] font-bold text-white tabular-nums">{m.num}</span>
         <ArrowUpRight
           className="w-4 h-4 transition-all duration-300"
-          style={{
-            color: hovered ? t.iconHover : t.icon,
-            opacity: hovered ? 1 : 0.7,
-            transform: hovered ? "translate(0,0)" : "translate(-2px,2px)",
-          }}
+          style={{ color: "#FFFFFF", opacity: hovered ? 1 : 0.6, transform: hovered ? "translate(0,0)" : "translate(-2px,2px)" }}
         />
       </div>
 
-      {/* bottom: meta pill (Live Telemetry only) + title + subtitle */}
-      <div className="relative mt-4">
-        {m.meta && (
-          <div
-            className="inline-flex items-center gap-1.5 mb-2 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide transition-colors duration-300"
-            style={{ background: "rgba(255,255,255,0.9)", color: hovered ? t.bgHover : "#0F172A" }}
-          >
-            {m.dot && <span className="w-1.5 h-1.5 rounded-full" style={{ background: m.dot }} />}
-            {m.meta}
-          </div>
-        )}
-        <div className="text-[17px] sm:text-[19px] font-black leading-tight transition-colors duration-300" style={{ color: hovered ? "#FFFFFF" : "#0A0E17" }}>
+      {/* bottom: title + subtitle */}
+      <div className="relative mt-auto">
+        <div className="text-[13px] sm:text-[14px] font-bold uppercase tracking-wide leading-tight text-white">
           {m.label}
         </div>
-        <div className="text-[10.5px] mt-0.5 leading-snug transition-colors duration-300" style={{ color: hovered ? "rgba(255,255,255,0.7)" : "#374151" }}>
+        <div className="text-[10.5px] mt-1 leading-snug text-white/50">
           {m.desc}
+        </div>
+
+        {/* accent underline — a short red segment by default, lights up the full bar on hover */}
+        <div className="relative mt-3 h-[2px] w-full rounded-full bg-white/15 overflow-hidden">
+          <div
+            className="absolute left-0 top-0 h-full rounded-full transition-all duration-300"
+            style={{
+              width: hovered ? "100%" : "22%",
+              background: "#c0392b",
+              boxShadow: hovered ? "0 0 10px rgba(192,57,43,0.8)" : "none",
+            }}
+          />
         </div>
       </div>
     </NavLink>
@@ -96,57 +64,38 @@ const Tile: React.FC<{ m: Module; className?: string }> = ({ m, className = "" }
 };
 
 export const QuickAccess: React.FC = () => {
-  const { isStreaming } = useActiveWell();
-
   const modules: Module[] = [
-    { to: "/live", num: "01", label: "Live Telemetry", desc: "Real-time channels & indicators", Icon: Radio, tone: TONES.blue,
-      meta: isStreaming ? "LIVE" : "STANDBY", dot: isStreaming ? "#10b981" : "#94a3b8", featured: true },
-    { to: "/map", num: "02", label: "Geospatial Map", desc: "Active & nearby wells", Icon: Map, tone: TONES.teal },
-    { to: "/wells", num: "03", label: "Wells Inventory", desc: "Browse, select & compare", Icon: Database, tone: TONES.purple },
-    { to: "/incidents", num: "04", label: "Incidents & Risk", desc: "Anomalies, hazards & predictions", Icon: ShieldAlert, tone: TONES.green },
-    { to: "/alerts", num: "05", label: "Alerts", desc: "History & severity", Icon: Bell, tone: TONES.orange },
-    { to: "/reports", num: "06", label: "Reports & Handover", desc: "Shift handover & exports", Icon: FileText, tone: TONES.pink },
+    { to: "/live", num: "01", label: "Live Telemetry", desc: "Real-time drilling parameters, equipment health and field signals." },
+    { to: "/map", num: "02", label: "Geospatial Map", desc: "Active & nearby wells" },
+    { to: "/wells", num: "03", label: "Wells Inventory", desc: "Browse, select & compare" },
+    { to: "/incidents", num: "04", label: "Incidents & Risk", desc: "Anomalies, hazards & predictions" },
+    { to: "/alerts", num: "05", label: "Alerts", desc: "History & severity" },
+    { to: "/reports", num: "06", label: "Reports & Handover", desc: "Shift handover & exports" },
   ];
 
-  const featured = modules[0];
-  const rest = modules.slice(1);
-
   return (
-    <section className="w-full">
-      <div className="max-w-[1600px] mx-auto px-6 py-14">
-        {/* ── Header ── */}
-        <div className="mb-9 sm:mb-10 max-w-2xl">
-          <h2 className="text-[26px] sm:text-[30px] font-bold text-[var(--navy)] tracking-tight leading-[1.2]">
-            Operational Sections
+    <section className="relative w-full overflow-hidden" style={{ minHeight: 640 }}>
+      {/* Full-bleed control-room backdrop */}
+      <img src="/bg.jpeg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" draggable={false} />
+      <div className="absolute inset-0 bg-black/72" />
+
+      <div className="relative flex flex-col" style={{ minHeight: 640 }}>
+        {/* ── Centered headline ── */}
+        <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-10">
+          <h2 className="font-headline text-white font-bold leading-[0.92] text-[44px] sm:text-[64px] lg:text-[76px] [text-shadow:0_2px_24px_rgba(0,0,0,0.5)]">
+            Oil Field Operations
           </h2>
-          <p className="mt-3 text-[14px] text-[var(--text-muted)] leading-relaxed">
-            Access real-time monitoring, spatial intelligence, asset management and operational analytics.
-          </p>
+          <span className="mt-5 h-px w-10 bg-white/40" />
         </div>
 
-        {/* ── Body: ORIS control-room image (left) + compact bento box (right) ── */}
-        <div className="flex flex-col lg:flex-row items-stretch gap-6 lg:gap-8">
-          {/* Left — ORIS control-room illustration */}
-          <div className="lg:w-[40%] shrink-0 relative rounded-2xl overflow-hidden min-h-[280px] lg:min-h-0">
-            <img
-              src="/oris%20mock.png"
-              alt="ORIS control room — offshore rig monitoring and geospatial telemetry"
-              className="absolute inset-0 w-full h-full object-cover"
-              draggable={false}
-            />
-          </div>
+        {/* ── Section tiles row ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-white/10" style={{ background: "rgba(0,0,0,0.35)" }}>
+          {modules.map((m) => <Tile key={m.to} m={m} />)}
+        </div>
 
-          {/* Right — compact bento box: tiles flush against each other with a thin
-              divider line between every cell (a light gap, not a solid black filler
-              — every cell stays colourful, no block of black eating into the palette). */}
-          <div className="lg:w-[60%] rounded-2xl overflow-hidden">
-            <div className="grid grid-cols-2 gap-[3px] bg-[var(--bg)]" style={{ gridAutoRows: "1fr" }}>
-              <Tile m={featured} className="row-span-2 min-h-[220px]" />
-              {rest.slice(0, 2).map((m) => <Tile key={m.to} m={m} className="min-h-[130px]" />)}
-              {rest.slice(2, 4).map((m) => <Tile key={m.to} m={m} className="min-h-[130px]" />)}
-              <Tile m={rest[4]} className="col-span-2 min-h-[110px]" />
-            </div>
-          </div>
+        {/* ── Bottom info strip ── */}
+        <div className="flex items-center justify-end px-6 sm:px-10 py-3.5 border-t border-white/10 text-[10.5px] font-medium uppercase tracking-wider text-white/45">
+          <span>Scroll to Explore</span>
         </div>
       </div>
     </section>
