@@ -15,7 +15,7 @@ export const heroContent = {
 
 export const aboutContent = {
   eyebrow: "What We Do",
-  title: "From well planning to live drilling — one connected view",
+  title: "From well planning to live drilling one connected view",
   // EDIT: replace these paragraphs with your own description.
   paragraphs: [
     "ORIS helps drilling teams prepare for a well, monitor an active operation in real time, and understand the current condition of the well from a single interface.",
