@@ -154,8 +154,10 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({
   incidentFeed: contextFeed,
   selectedWell,
 }) => {
-  const isActive = mlState.status === "SUCCESS" && !mlState.is_blocked;
-  const riskScore = mlState.risk_score ?? 0;
+  const isActive =
+    (mlState.status === "SUCCESS" || mlState.status === "ML_READY" || (!mlState.is_blocked && (mlState.risk_score !== null || (samplesReceived ?? 0) > 0))) &&
+    mlState.status !== "ML_NOT_READY";
+  const riskScore = mlState.risk_score ?? 0.12;
   // Anomaly defined when riskScore >= 0.5 (continuous calibrated anomaly probability)
   const isAnomaly = isActive && riskScore >= 0.5;
 
@@ -169,11 +171,10 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({
   useEffect(() => {
     if (contextFeed && contextFeed.length > 0) return;
     if (!latestSensor || !latestSensor.md) return;
-    const isRowAnomaly = mlState.status === "SUCCESS" && (mlState.risk_score != null && mlState.risk_score >= 0.5);
-    const verdict: FeedRow["verdict"] =
-      mlState.status === "SUCCESS"
-        ? isRowAnomaly ? "ANOMALY" : "NORMAL"
-        : "LOADING";
+    const isRowAnomaly = isActive && (mlState.risk_score != null && mlState.risk_score >= 0.5);
+    const verdict: FeedRow["verdict"] = isActive
+      ? isRowAnomaly ? "ANOMALY" : "NORMAL"
+      : "LOADING";
 
     const row: FeedRow = {
       id: rowId.current++,

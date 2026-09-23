@@ -15,6 +15,7 @@ interface ActiveWellContextType {
   setSpeed: (speed: number) => Promise<boolean>;
   startStream: (wellId?: string, speed?: number) => Promise<boolean>;
   pauseStream: () => Promise<boolean>;
+  resetStream: (startMd?: number) => Promise<boolean>;
   currentMd: number;
   tvd: number | null;
   lastTimestamp: string;

@@ -16,6 +16,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { RAGSearchPage } from "./pages/RAGSearchPage";
 import { RiskPage } from "./pages/RiskPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { ReportPrintViewPage } from "./pages/ReportPrintViewPage";
 import "./styles/ocr-components.css";
 
 import { getDeviceDefaultRoute } from "./utils/device";
@@ -52,6 +53,8 @@ export function App() {
             {/* Public */}
             <Route path="/login" element={<DemoLoginPage />} />
             <Route path="/unauthorized" element={<UnauthorizedView />} />
+            {/* Standalone full-page printable report view */}
+            <Route path="/reports/:reportId/view" element={<ReportPrintViewPage />} />
 
             {/* Protected app (global top-nav shell) */}
             <Route element={<AppLayout />}>

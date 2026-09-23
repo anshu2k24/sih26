@@ -35,19 +35,30 @@ class LLMClient:
         self.endpoint = endpoint.rstrip("/") if endpoint else "http://localhost:8000/v1"
 
     def generate(self, system_prompt: str, user_prompt: str) -> Optional[str]:
-        if self.provider == "local" or self.provider == "ollama":
-            res = self._call_openai_compatible(system_prompt, user_prompt)
+        if self.provider == "gemini" and self.api_key:
+            res = self._call_gemini(system_prompt, user_prompt)
             if res:
                 return res
         elif self.provider == "openai" and self.api_key:
             res = self._call_openai(system_prompt, user_prompt)
             if res:
                 return res
-        elif self.provider == "gemini" and self.api_key:
-            res = self._call_gemini(system_prompt, user_prompt)
+        elif self.provider == "local" or self.provider == "ollama":
+            res = self._call_openai_compatible(system_prompt, user_prompt)
             if res:
                 return res
+            # Fallback to Gemini if local vLLM/Ollama is not running but Gemini API key is configured
+            if self.api_key:
+                gemini_res = self._call_gemini(system_prompt, user_prompt)
+                if gemini_res:
+                    return gemini_res
         
+        # Fallback to Gemini if API key is present
+        if self.api_key:
+            gemini_res = self._call_gemini(system_prompt, user_prompt)
+            if gemini_res:
+                return gemini_res
+
         # Fallback to local endpoint if reachable
         return self._call_openai_compatible(system_prompt, user_prompt)
 
@@ -76,7 +87,10 @@ class LLMClient:
         return None
 
     def _call_gemini(self, system_prompt: str, user_prompt: str) -> Optional[str]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        gemini_model = self.model if "gemini" in self.model.lower() else "gemini-2.5-flash"
+        if "1.5" in gemini_model:
+            gemini_model = "gemini-2.5-flash"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={self.api_key}"
         payload = {
             "contents": [
                 {"role": "user", "parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]}

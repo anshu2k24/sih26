@@ -53,8 +53,8 @@ VECTOR_STORE_URL = os.getenv("VECTOR_STORE_URL", "").strip()
 VECTOR_STORE_COLLECTION = os.getenv("VECTOR_STORE_COLLECTION", "oris_telemetry_chunks").strip()
 
 # Step 3 & 4: LLM Chatbot Configuration
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local").strip().lower()  # local | openai | gemini | ollama
-LLM_MODEL = os.getenv("LLM_MODEL", "meta-llama/Llama-3.2-3B-Instruct").strip()
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", os.getenv("RAG_LLM_PROVIDER", "local")).strip().lower()  # local | openai | gemini | ollama
+LLM_MODEL = os.getenv("LLM_MODEL", os.getenv("RAG_LLM_MODEL", "gemini-1.5-flash")).strip()
 LLM_API_KEY = (os.getenv("LLM_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("VITE_GEMINI_API_KEY") or "").strip()
 LLM_ENDPOINT = os.getenv("LLM_ENDPOINT", "http://localhost:8000/v1").strip()
 try:

@@ -60,7 +60,7 @@ export const LiveTelemetryPage: React.FC = () => {
                 </button>
               ))}
             </div>
-            <button onClick={sim.reset} title="Reset to surface"
+            <button onClick={sim.reset} title="Restart simulation from 0.0m onwards"
               className="p-2.5 rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--navy)] hover:border-[var(--blue)] transition-colors">
               <RotateCcw className="w-4 h-4" />
             </button>

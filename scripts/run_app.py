@@ -52,7 +52,7 @@ def main():
 
     if args.backend_only:
         print("Starting FastAPI Orchestration Backend on http://localhost:8000 ...")
-        cmd = [python_bin, "-m", "uvicorn", "ertmac.api.server:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+        cmd = [python_bin, "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "backend"]
         subprocess.run(cmd, cwd=REPO_ROOT, env=env)
         return
 
@@ -73,14 +73,14 @@ def main():
         creationflags=c_flags
     )
 
-    print("[2/3] Starting FastAPI Orchestration Backend on http://localhost:8000 (Hot Reloading src/)...")
+    print("[2/3] Starting FastAPI Orchestration Backend on http://localhost:8000 (Hot Reloading backend/)...")
     p_backend = subprocess.Popen(
         [
-            python_bin, "-m", "uvicorn", "ertmac.api.server:app",
+            python_bin, "-m", "uvicorn", "backend.main:app",
             "--host", "0.0.0.0",
             "--port", "8000",
             "--reload",
-            "--reload-dir", str(SRC_DIR),
+            "--reload-dir", "backend",
         ],
         cwd=REPO_ROOT,
         env=env,
@@ -124,11 +124,11 @@ def main():
                 print("\n[Supervisor] Backend process exited. Auto-restarting FastAPI backend...")
                 p_backend = subprocess.Popen(
                     [
-                        python_bin, "-m", "uvicorn", "ertmac.api.server:app",
+                        python_bin, "-m", "uvicorn", "backend.main:app",
                         "--host", "0.0.0.0",
                         "--port", "8000",
                         "--reload",
-                        "--reload-dir", str(SRC_DIR),
+                        "--reload-dir", "backend",
                     ],
                     cwd=REPO_ROOT,
                     env=env,

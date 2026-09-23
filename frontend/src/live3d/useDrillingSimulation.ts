@@ -58,6 +58,7 @@ export function useDrillingSimulation(): DrillingSim {
     setSpeed: contextSetSpeed,
     startStream,
     pauseStream,
+    resetStream,
     currentMd,
     latestSensor,
     history: sensorHistory,
@@ -68,7 +69,7 @@ export function useDrillingSimulation(): DrillingSim {
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
   const [customAlertRisk, setCustomAlertRisk] = useState<ApproachingRisk | null>(null);
 
-  const depthRef = useRef<number>(currentMd || 0);
+  const depthRef = useRef<number>(typeof currentMd === "number" ? currentMd : 0);
   const speedRef = useRef<number>(speed);
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function useDrillingSimulation(): DrillingSim {
   }, [contextSpeed]);
 
   useEffect(() => {
-    depthRef.current = currentMd || 0;
+    depthRef.current = typeof currentMd === "number" ? currentMd : 0;
   }, [currentMd]);
 
   useEffect(() => {
@@ -88,9 +89,10 @@ export function useDrillingSimulation(): DrillingSim {
 
   // Construct current DrillingTelemetry from real latestSensor or initial seed
   const telemetry: DrillingTelemetry = useMemo(() => {
+    const depthVal = typeof currentMd === "number" ? currentMd : (latestSensor?.md ?? 0);
     if (latestSensor) {
       return {
-        currentDepth: currentMd || latestSensor.md || 0,
+        currentDepth: depthVal,
         targetDepth: TARGET_DEPTH,
         rop: latestSensor.rop ?? 25.0,
         rpm: latestSensor.rpm ?? 120.0,
@@ -104,7 +106,7 @@ export function useDrillingSimulation(): DrillingSim {
     }
     return {
       ...seedTelemetry(),
-      currentDepth: currentMd || 0,
+      currentDepth: depthVal,
     };
   }, [latestSensor, currentMd]);
 
@@ -169,15 +171,21 @@ export function useDrillingSimulation(): DrillingSim {
   }, [contextSetSpeed, startStream, selectedWell]);
 
   const reset = useCallback(async () => {
-    // Full session reset: depth → 0, speed → 1x, risk acknowledgments cleared.
-    // Backend resets MD/speed and pauses; user clicks Start Drilling to begin
-    // the new session (matching "after reset, click Start Drilling again").
-    await resetStreamApi();
+    // Restart simulation from starting 0.0 mtrs onwards immediately
+    depthRef.current = 0.0;
     setSpeedState(1);
+    speedRef.current = 1;
     setAddressedIds(new Set());
     setIgnoredIds(new Set());
     setCustomAlertRisk(null);
-  }, []);
+
+    if (resetStream) {
+      await resetStream(0.0);
+    } else {
+      await resetStreamApi(selectedWell, 0.0);
+      await startStream(selectedWell, 1);
+    }
+  }, [resetStream, startStream, selectedWell]);
 
   const triggerTestAlert = useCallback(async () => {
     try {

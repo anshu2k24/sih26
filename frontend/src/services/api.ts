@@ -172,9 +172,12 @@ export async function pauseStreamApi(): Promise<boolean> {
   }
 }
 
-export async function resetStreamApi(): Promise<boolean> {
+export async function resetStreamApi(wellId?: string, startMd: number = 0.0): Promise<boolean> {
   try {
-    const res = await authFetch(`${API_BASE_URL}/api/stream/reset`, {
+    const params = new URLSearchParams();
+    if (wellId) params.append("well_id", wellId);
+    params.append("start_md", String(startMd));
+    const res = await authFetch(`${API_BASE_URL}/api/stream/reset?${params.toString()}`, {
       method: "POST",
     });
     return res.ok;

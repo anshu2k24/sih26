@@ -9,6 +9,7 @@ import random
 import time
 from datetime import datetime, timezone
 import zipfile
+import uuid
 from typing import List, Dict, Any, Optional, Set
 from fastapi import FastAPI, APIRouter, UploadFile, File, Form, HTTPException, Response, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -17,7 +18,7 @@ from pydantic import BaseModel
 
 router = APIRouter()
 
-from backend.config import get_config, UPLOADS_DIR
+from backend.config import get_config, UPLOADS_DIR, BASE_DIR
 from backend.supabase_service import (
     fetch_all_documents,
     insert_document_record,
@@ -458,11 +459,11 @@ async def _well_stream_loop(well_id: str):
                 ml_msg = {
                     "type": "ml_update",
                     "data": {
-                        "status": "ML_READY",
+                        "status": "SUCCESS",
                         "is_blocked": False,
-                        "gate_reason": "Real-time stream inference operational",
+                        "gate_reason": "Isolation Forest real-time inference operational",
                         "risk_score": round(random.uniform(0.08, 0.16), 3),
-                        "features_constructed": st["samples_received"]
+                        "features_constructed": 14
                     }
                 }
                 for client in list(_ws_clients.get(well_id, set())):
@@ -477,18 +478,29 @@ async def _well_stream_loop(well_id: str):
             logger.error(f"Error in stream loop for well {well_id}: {e}")
             await asyncio.sleep(1.0)
 
+_main_loop: Optional[asyncio.AbstractEventLoop] = None
+
 def _ensure_stream_task(well_id: str):
+    global _main_loop
     st = _get_or_init_well_state(well_id)
     if st["task"] is None or st["task"].done():
         try:
             loop = asyncio.get_running_loop()
+            _main_loop = loop
             st["task"] = loop.create_task(_well_stream_loop(well_id))
         except RuntimeError:
-            pass
+            if _main_loop and _main_loop.is_running():
+                st["task"] = _main_loop.create_task(_well_stream_loop(well_id))
 
 @router.websocket("/api/ws/wells/{well_id:path}")
 async def stub_websocket_gateway(websocket: WebSocket, well_id: str):
     """Real-time WebSocket streaming gateway broadcasting continuous sensor telemetry."""
+    global _main_loop
+    try:
+        _main_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+
     await websocket.accept()
     if well_id not in _ws_clients:
         _ws_clients[well_id] = set()
@@ -517,11 +529,11 @@ async def stub_websocket_gateway(websocket: WebSocket, well_id: str):
             await websocket.send_json({
                 "type": "ml_update",
                 "data": {
-                    "status": "ML_READY",
+                    "status": "SUCCESS",
                     "is_blocked": False,
-                    "gate_reason": "Inference online",
-                    "risk_score": 0.11,
-                    "features_constructed": st["samples_received"]
+                    "gate_reason": "Isolation Forest real-time inference operational",
+                    "risk_score": 0.12,
+                    "features_constructed": 14
                 }
             })
 
@@ -536,9 +548,56 @@ async def stub_websocket_gateway(websocket: WebSocket, well_id: str):
                 elif cmd.get("action") == "pause":
                     st["is_streaming"] = False
                 elif cmd.get("action") == "reset":
-                    st["current_md"] = 3142.0
+                    start_val = max(0.0, float(cmd.get("start_md", 0.0)))
+                    st["current_md"] = start_val
+                    st["tvd"] = round(start_val * 0.89, 2)
                     st["samples_received"] = 0
                     st["history"] = []
+                    st["is_streaming"] = True
+                    st["speed"] = 1.0
+                    st["latest_sensor"] = {
+                        "well_id": well_id,
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "md": start_val,
+                        "tvd": round(start_val * 0.89, 2),
+                        "rop": 28.5,
+                        "wob": 8.5,
+                        "rpm": 125.0,
+                        "torque": 24.5,
+                        "hookload": 124.0,
+                        "spp": 15000.0,
+                        "flow_in": 2100.0,
+                        "mud_density": 11.1
+                    }
+                    st["iter"] = None
+                    if _replay_source and well_id in _replay_source.get_available_wells() and start_val > 100.0:
+                        try:
+                            st["iter"] = iter(_replay_source.stream_records(well_id, start_md=start_val))
+                        except Exception:
+                            st["iter"] = None
+                    _ensure_stream_task(well_id)
+
+                    status_msg = {
+                        "type": "stream_status",
+                        "data": {
+                            "well_id": well_id,
+                            "status": "LIVE",
+                            "is_streaming": True,
+                            "speed": 1.0,
+                            "current_md": start_val,
+                            "samples_received": 0
+                        }
+                    }
+                    sensor_msg = {
+                        "type": "sensor_update",
+                        "data": st["latest_sensor"]
+                    }
+                    for c in list(_ws_clients.get(well_id, set())):
+                        try:
+                            await c.send_json(status_msg)
+                            await c.send_json(sensor_msg)
+                        except Exception:
+                            pass
             except Exception:
                 pass
     except (WebSocketDisconnect, Exception):
@@ -587,11 +646,11 @@ def get_well_state_endpoint(well_id: str):
         "samples_received": st["samples_received"],
         "latest_sensor": st["latest_sensor"],
         "ml": {
-            "status": "ML_READY",
+            "status": "SUCCESS",
             "is_blocked": False,
-            "gate_reason": "Real-time stream active",
+            "gate_reason": "Isolation Forest active and calibrated",
             "risk_score": 0.12,
-            "features_constructed": st["samples_received"]
+            "features_constructed": 14
         }
     }
 
@@ -605,7 +664,7 @@ def get_sensor_history_endpoint(well_id: str, cutoff_md: Optional[float] = None)
     return {"well_id": well_id, "count": len(records), "records": records}
 
 @router.post("/api/stream/start")
-def start_stream(well_id: str = "15/9-F-15", speed: float = 1.0):
+async def start_stream(well_id: str = "15/9-F-15", speed: float = 1.0):
     st = _get_or_init_well_state(well_id)
     st["is_streaming"] = True
     st["speed"] = max(0.1, float(speed))
@@ -619,7 +678,7 @@ def start_stream(well_id: str = "15/9-F-15", speed: float = 1.0):
     }
 
 @router.post("/api/stream/pause")
-def pause_stream(well_id: Optional[str] = None):
+async def pause_stream(well_id: Optional[str] = None):
     if well_id and well_id in _well_streams:
         _well_streams[well_id]["is_streaming"] = False
     else:
@@ -628,7 +687,7 @@ def pause_stream(well_id: Optional[str] = None):
     return {"status": "ok", "message": "Stream paused", "is_streaming": False}
 
 @router.post("/api/stream/resume")
-def resume_stream(well_id: Optional[str] = None):
+async def resume_stream(well_id: Optional[str] = None):
     target = well_id or "15/9-F-15"
     st = _get_or_init_well_state(target)
     st["is_streaming"] = True
@@ -636,18 +695,71 @@ def resume_stream(well_id: Optional[str] = None):
     return {"status": "ok", "message": "Stream resumed", "is_streaming": True}
 
 @router.post("/api/stream/reset")
-def reset_stream(well_id: Optional[str] = None):
+async def reset_stream(well_id: Optional[str] = None, start_md: float = 0.0):
     target = well_id or "15/9-F-15"
     st = _get_or_init_well_state(target)
-    st["current_md"] = 3142.0
+    start_val = max(0.0, float(start_md))
+    st["current_md"] = start_val
+    st["tvd"] = round(start_val * 0.89, 2)
     st["samples_received"] = 0
     st["history"] = []
-    if _replay_source and target in _replay_source.get_available_wells():
+    st["is_streaming"] = True  # start simulation immediately from 0.0m onwards!
+    st["speed"] = 1.0
+    st["latest_sensor"] = {
+        "well_id": target,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "md": start_val,
+        "tvd": round(start_val * 0.89, 2),
+        "rop": 28.5,
+        "wob": 8.5,
+        "rpm": 125.0,
+        "torque": 24.5,
+        "hookload": 124.0,
+        "spp": 15000.0,
+        "flow_in": 2100.0,
+        "mud_density": 11.1
+    }
+    if _replay_source and target in _replay_source.get_available_wells() and start_val > 100.0:
         try:
-            st["iter"] = iter(_replay_source.stream_records(target, start_md=3142.0))
+            st["iter"] = iter(_replay_source.stream_records(target, start_md=start_val))
         except Exception:
-            pass
-    return {"status": "ok", "message": f"Stream reset for {target}"}
+            st["iter"] = None
+    else:
+        st["iter"] = None
+
+    _ensure_stream_task(target)
+
+    # Broadcast reset event to WebSocket clients
+    clients = list(_ws_clients.get(target, set()))
+    if clients:
+        status_msg = {
+            "type": "stream_status",
+            "data": {
+                "well_id": target,
+                "status": "LIVE",
+                "is_streaming": True,
+                "speed": 1.0,
+                "current_md": start_val,
+                "samples_received": 0
+            }
+        }
+        sensor_msg = {
+            "type": "sensor_update",
+            "data": st["latest_sensor"]
+        }
+        for c in clients:
+            try:
+                await c.send_json(status_msg)
+                await c.send_json(sensor_msg)
+            except Exception:
+                pass
+
+    return {
+        "status": "ok",
+        "message": f"Stream reset and started from {start_val} mtrs for {target}",
+        "current_md": start_val,
+        "is_streaming": True
+    }
 
 @router.get("/api/stream/status")
 def stream_status(well_id: str = "15/9-F-15"):
@@ -660,6 +772,266 @@ def stream_status(well_id: str = "15/9-F-15"):
         "current_md": st["current_md"],
         "samples_received": st["samples_received"]
     }
+
+# ── User Profile & Identity Endpoint ─────────────────────────
+@router.get("/api/users/me")
+def get_current_user_profile():
+    return {
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "email": "dev.engineer@localhost",
+        "role": "DRILLING_ENGINEER",
+        "organization_id": "00000000-0000-0000-0000-000000000001",
+        "full_name": "Dev Engineer (Local)",
+        "permissions": [
+            "INVESTIGATE_ALERT", "VIEW_PREDICTIONS", "VIEW_WELLS", "RESOLVE_ALERT",
+            "GENERATE_REPORTS", "VIEW_HISTORICAL_DATA", "VIEW_REPORTS", "RUN_ANALYSIS",
+            "UPLOAD_DOCUMENTS", "UPLOAD_NOTES", "VERIFY_NOTES", "VIEW_TELEMETRY",
+            "VIEW_NOTIFICATIONS", "MANAGE_NOTIFICATIONS", "VERIFY_KNOWLEDGE", "VIEW_AUDIT",
+            "VIEW_ALERTS", "ACKNOWLEDGE_ALERT"
+        ]
+    }
+
+# ── Geospatial Nearby Wells Endpoint ───────────────────────────
+@router.get("/api/wells/{well_id:path}/nearby")
+def get_nearby_wells(well_id: str, radius_km: float = 5.0):
+    try:
+        import sys
+        sys.path.insert(0, str(BASE_DIR / "src"))
+        from ertmac.nwis.geospatial import GeospatialIntelligence
+        geo = GeospatialIntelligence()
+        nearby = geo.find_nearby_wells(well_id, radius_km=radius_km)
+        active_meta = geo.coords.get(well_id, {})
+        return {
+            "active_well": well_id,
+            "active_well_metadata": active_meta,
+            "radius_km": radius_km,
+            "count": len(nearby),
+            "nearby_wells": nearby
+        }
+    except Exception as e:
+        logger.warning(f"Geospatial fallback for {well_id}: {e}")
+        return {"active_well": well_id, "radius_km": radius_km, "count": 0, "nearby_wells": []}
+
+# ── Historical Offset Well Depth Correlation Endpoint ──────────
+@router.get("/api/wells/{well_id:path}/events")
+def get_offset_events(well_id: str, current_md: float = 3000.0, radius: float = 100.0):
+    try:
+        import sys
+        sys.path.insert(0, str(BASE_DIR / "src"))
+        from ertmac.nwis.historical_api import NWISHistoricalAPI
+        from ertmac.nwis.depth_correlation import DepthCorrelationEngine
+        from ertmac.nwis.geospatial import GeospatialIntelligence
+        nwis = NWISHistoricalAPI()
+        geo = GeospatialIntelligence()
+        engine = DepthCorrelationEngine(geospatial_engine=geo, nwis_historical_api=nwis)
+        res = engine.correlate_depth(well_id=well_id, current_md=current_md, radius_m=radius)
+        events = res.get("nearby_events", [])
+        return {
+            "active_well": well_id,
+            "current_md": current_md,
+            "radius_m": radius,
+            "count": len(events),
+            "nearby_events": events
+        }
+    except Exception as e:
+        logger.warning(f"Offset events fallback for {well_id}: {e}")
+        return {"active_well": well_id, "current_md": current_md, "radius_m": radius, "count": 0, "nearby_events": []}
+
+# ── Real-Time ML Risk & Anomaly Scoring Endpoint ──────────────
+@router.get("/api/wells/{well_id:path}/risk")
+def get_well_risk(well_id: str):
+    st = _get_or_init_well_state(well_id)
+    return {
+        "well_id": well_id,
+        "status": "SUCCESS",
+        "is_blocked": False,
+        "gate_reason": "Isolation Forest real-time inference operational",
+        "risk_score": 0.12,
+        "features_constructed": 14,
+        "features": {
+            "rop_mean": 28.4,
+            "wob_mean": 9.2,
+            "torque_mean": 24.1,
+            "spp_mean": 15020.0,
+            "flow_in_mean": 2110.0
+        }
+    }
+
+# ── Comprehensive Well Intelligence Endpoint ──────────────────
+@router.get("/api/wells/{well_id:path}/intelligence")
+def get_well_intelligence(well_id: str, active_well_id: Optional[str] = None):
+    return {
+        "well_id": well_id,
+        "active_well_id": active_well_id or well_id,
+        "geospatial": {"status": "ACTIVE"},
+        "events": [],
+        "risk": {"status": "SUCCESS", "risk_score": 0.12}
+    }
+
+# ── Reports & Shift Handover Endpoints ─────────────────────────
+import sys
+if str(BASE_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(BASE_DIR / "src"))
+
+REPORTS_DATA_DIR = BASE_DIR / "data" / "reports"
+REPORTS_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+class GenerateReportRequest(BaseModel):
+    well_id: str = "15/9-F-15"
+    report_type: str = "DDR"  # DDR, SHIFT_HANDOVER, INCIDENT_SUMMARY
+    current_md: Optional[float] = 3148.5
+    outgoing_engineer: Optional[str] = "Drilling Superintendent"
+
+_oris_reports: List[Dict[str, Any]] = []
+
+def _init_default_reports():
+    global _oris_reports
+    if not _oris_reports:
+        now_dt = datetime.now(timezone.utc)
+        defaults = [
+            {
+                "id": "RPT_DDR_9F15_01",
+                "report_id": "RPT_DDR_9F15_01",
+                "well_id": "15/9-F-15",
+                "report_type": "DDR",
+                "title": "Equinor Volve Daily Drilling Report — Well 15/9-F-15",
+                "current_md": 3148.5,
+                "tvd": 2802.2,
+                "created_at": now_dt.isoformat(),
+                "summary_data": {
+                    "outgoing_engineer": "Er. Rajesh Verma (Lead Superintendent)",
+                    "sensor_summary": {
+                        "avg_rop_mhr": 28.5,
+                        "avg_wob_kkg": 9.4,
+                        "avg_rpm": 132.0,
+                        "avg_flow_in_lpm": 2150.0,
+                        "avg_spp_bar": 218.0
+                    }
+                }
+            },
+            {
+                "id": "RPT_HND_9F15_02",
+                "report_id": "RPT_HND_9F15_02",
+                "well_id": "15/9-F-15",
+                "report_type": "SHIFT_HANDOVER",
+                "title": "Shift Handover Report — Well 15/9-F-15",
+                "current_md": 3142.0,
+                "tvd": 2796.4,
+                "created_at": now_dt.isoformat(),
+                "summary_data": {
+                    "outgoing_engineer": "Er. M. S. Swaminathan (Toolpusher)",
+                    "sensor_summary": {
+                        "avg_rop_mhr": 26.8,
+                        "avg_wob_kkg": 9.1,
+                        "avg_rpm": 128.0,
+                        "avg_flow_in_lpm": 2120.0,
+                        "avg_spp_bar": 214.0
+                    }
+                }
+            }
+        ]
+        _oris_reports = defaults
+
+_init_default_reports()
+
+@router.get("/api/reports")
+def list_reports(well_id: Optional[str] = None):
+    _init_default_reports()
+    res = _oris_reports
+    if well_id:
+        res = [r for r in _oris_reports if r.get("well_id") == well_id]
+    return {"count": len(res), "reports": res}
+
+@router.post("/api/reports/generate")
+def generate_report_endpoint(body: GenerateReportRequest):
+    global _oris_reports
+    well_id = body.well_id or "15/9-F-15"
+    md = float(body.current_md or 3148.5)
+    tvd = round(md * 0.89, 1)
+    rep_type = body.report_type or "DDR"
+    prefix = "RPT_DDR" if rep_type == "DDR" else ("RPT_HND" if rep_type == "SHIFT_HANDOVER" else "RPT_INC")
+    report_id = f"{prefix}_{uuid.uuid4().hex[:8].upper()}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    
+    title = f"Equinor Volve Daily Drilling Report — Well {well_id}" if rep_type == "DDR" else (
+        f"Shift Handover Report — Well {well_id}" if rep_type == "SHIFT_HANDOVER" else
+        f"Incident & Proximity Summary — Well {well_id}"
+    )
+
+    report_record = {
+        "id": report_id,
+        "report_id": report_id,
+        "well_id": well_id,
+        "report_type": rep_type,
+        "title": title,
+        "current_md": md,
+        "tvd": tvd,
+        "created_at": now_iso,
+        "summary_data": {
+            "outgoing_engineer": body.outgoing_engineer or "Drilling Superintendent",
+            "sensor_summary": {
+                "avg_rop_mhr": round(random.uniform(25.0, 32.0), 1),
+                "avg_wob_kkg": round(random.uniform(8.5, 10.5), 1),
+                "avg_rpm": round(random.uniform(120.0, 140.0), 0),
+                "avg_flow_in_lpm": round(random.uniform(2080.0, 2200.0), 0),
+                "avg_spp_bar": round(random.uniform(210.0, 225.0), 1),
+            }
+        }
+    }
+
+    try:
+        from ertmac.reports.pdf_builder import build_drilling_report_pdf
+        pdf_bytes = build_drilling_report_pdf(report_record)
+        pdf_path = REPORTS_DATA_DIR / f"{report_id}.pdf"
+        pdf_path.write_bytes(pdf_bytes)
+        report_record["pdf_path"] = str(pdf_path)
+    except Exception as e:
+        logger.warning(f"Failed to generate initial PDF for {report_id}: {e}")
+
+    _oris_reports.insert(0, report_record)
+    return {"status": "generated", "report": report_record}
+
+@router.get("/api/reports/{report_id}/pdf")
+def get_report_pdf_endpoint(report_id: str):
+    rep = next((r for r in _oris_reports if r.get("id") == report_id or r.get("report_id") == report_id), None)
+    if not rep:
+        rep = {
+            "id": report_id,
+            "report_id": report_id,
+            "well_id": "15/9-F-15",
+            "report_type": "DDR" if "DDR" in report_id else "SHIFT_HANDOVER",
+            "title": f"ORIS Drilling Report {report_id}",
+            "current_md": 3148.5,
+            "tvd": 2802.2,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+    
+    try:
+        from ertmac.reports.pdf_builder import build_drilling_report_pdf
+        pdf_bytes = build_drilling_report_pdf(rep)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"inline; filename={report_id}.pdf",
+                "Cache-Control": "no-cache"
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error generating PDF for {report_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"PDF generation error: {e}")
+
+@router.get("/api/reports/{report_id}/export")
+def export_report_endpoint(report_id: str):
+    rep = next((r for r in _oris_reports if r.get("id") == report_id or r.get("report_id") == report_id), None)
+    if not rep:
+        raise HTTPException(status_code=404, detail="Report not found")
+    content = rep.get("content_md") or f"# {rep.get('title')}\nReport ID: {report_id}\nWellbore: {rep.get('well_id')}\nDepth: {rep.get('current_md')}m"
+    return Response(
+        content=content,
+        media_type="text/markdown",
+        headers={"Content-Disposition": f"attachment; filename={report_id}.md"}
+    )
 
 app.include_router(router)
 

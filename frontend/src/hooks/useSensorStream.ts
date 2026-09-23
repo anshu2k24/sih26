@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import type { SensorRecord, StreamConnectionStatus, IncidentFeedRow } from "../types/sensor";
 import type { MLStatusState } from "../types/ml";
 import type { WSEventMessage } from "../types/api";
-import { fetchWellState, fetchSensorHistory, startStreamApi, pauseStreamApi } from "../services/api";
+import { fetchWellState, fetchSensorHistory, startStreamApi, pauseStreamApi, resetStreamApi } from "../services/api";
 import { supabase } from "../lib/supabase";
 
 const WS_BASE_URL =
@@ -327,7 +327,6 @@ export function useSensorStream(selectedWell: string) {
             if (typeof msg.data.current_md === "number") setCurrentMd(msg.data.current_md);
             if (typeof msg.data.samples_received === "number") setSamplesReceived(msg.data.samples_received);
             if (msg.data.current_md === 0) {
-              setLatestSensor(null);
               setHistory([]);
               setIncidentFeed([]);
               incidentRowIdRef.current = 0;
@@ -431,6 +430,50 @@ export function useSensorStream(selectedWell: string) {
     return await startStream(selectedWell, newSpeed);
   }, [startStream, selectedWell]);
 
+  const resetStream = useCallback(async (startMd: number = 0.0) => {
+    userPausedRef.current = false;
+    sessionStorage.removeItem('ertmac_stream_paused');
+
+    const resetRec: SensorRecord = {
+      well_id: selectedWell,
+      timestamp: new Date().toISOString(),
+      md: startMd,
+      tvd: Number((startMd * 0.89).toFixed(2)),
+      rop: 28.5,
+      wob: 8.5,
+      rpm: 125.0,
+      torque: 24.5,
+      hookload: 124.0,
+      spp: 15000.0,
+      flow_in: 2100.0,
+      mud_density: 11.1,
+    };
+
+    setLatestSensor(resetRec);
+    setCurrentMd(startMd);
+    setTvd(Number((startMd * 0.89).toFixed(2)));
+    setSamplesReceived(0);
+    setHistory([resetRec]);
+    setIncidentFeed([]);
+    incidentRowIdRef.current = 0;
+    setIsStreaming(true);
+    setSpeedState(1);
+
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      try {
+        wsRef.current.send(JSON.stringify({ action: "reset", start_md: startMd }));
+      } catch (err) {
+        console.warn("[WebSocket] Could not send reset action:", err);
+      }
+    }
+
+    const ok = await resetStreamApi(selectedWell, startMd);
+    if (ok) {
+      setIsStreaming(true);
+    }
+    return ok;
+  }, [selectedWell]);
+
   return {
     status,
     isStreaming,
@@ -438,6 +481,7 @@ export function useSensorStream(selectedWell: string) {
     setSpeed,
     startStream,
     pauseStream,
+    resetStream,
     currentMd,
     tvd,
     lastTimestamp,
