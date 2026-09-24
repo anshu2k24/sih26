@@ -159,12 +159,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [fetchBackendProfile]);
 
   // ── Initialize auth state on mount ──────────────────────────────────────
+    // ── Initialize auth state on mount ──────────────────────────────────────────
   useEffect(() => {
-    if (!isSupabaseConfigured) {
-      // No Supabase configured → require manual login via hardcoded credentials
-      setStatus("unauthenticated");
-      return;
-    }
+  if (import.meta.env.VITE_DEMO_MODE === "true" || !isSupabaseConfigured) {
+    setProfile(DEV_PROFILE);
+    setStatus("authenticated");
+    setError(null);
+    return;
+  }
+
+  // Check for existing session...
 
     // Check for existing session (handles page refresh)
     supabase.auth.getSession().then(async ({ data: { session } }) => {
