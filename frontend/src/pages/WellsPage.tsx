@@ -31,6 +31,7 @@ export const WellsPage: React.FC = () => {
     wells,
     selectedWell,
     setSelectedWell,
+    refreshWells,
     currentMd,
     isStreaming,
     startStream,
@@ -46,6 +47,10 @@ export const WellsPage: React.FC = () => {
 
   // Selected well for slide-over drawer
   const [inspectingWell, setInspectingWell] = useState<WellItem | null>(null);
+
+  useEffect(() => {
+    refreshWells();
+  }, []);
 
   // If a wellId is passed in the route URL, auto-inspect or select it
   useEffect(() => {
@@ -100,6 +105,11 @@ export const WellsPage: React.FC = () => {
         matchesCategory = Boolean(
           (w.status && w.status.toLowerCase().includes("offset")) ||
           (w.status && w.status.toLowerCase().includes("historical"))
+        );
+      } else if (statusFilter === "COMPLETED") {
+        matchesCategory = Boolean(
+          (w.status && (w.status.toUpperCase() === "COMPLETED" || w.status.toUpperCase().includes("COMPLETED"))) ||
+          (w.status && w.status.toLowerCase().includes("drilled"))
         );
       } else if (statusFilter === "SUBSEA") {
         matchesCategory = Boolean(
@@ -313,11 +323,11 @@ export const WellsPage: React.FC = () => {
             </span>
             {[
               { id: "ALL", label: "All Wells", count: wells.length },
-              { id: "ACTIVE", label: "Active Drilling", count: 1 },
+              { id: "ACTIVE", label: "Active Drilling", count: wells.filter(w => w.well_id === selectedWell).length },
+              { id: "COMPLETED", label: "Completed / Parsed", count: wells.filter(w => w.status?.toUpperCase().includes("COMPLETED")).length },
               { id: "PRODUCER", label: "Producers" },
               { id: "INJECTOR", label: "Injectors" },
               { id: "OFFSET", label: "Historical Offsets" },
-              { id: "SUBSEA", label: "Subsea Template" },
             ].map((f) => {
               const active = statusFilter === f.id;
               return (
@@ -405,6 +415,11 @@ export const WellsPage: React.FC = () => {
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 oris-pulse" />
                           {isStreaming ? "DRILLING" : "ACTIVE"}
                         </span>
+                      ) : w.status?.toUpperCase().includes("COMPLETED") ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          COMPLETED
+                        </span>
                       ) : (
                         <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                           {w.status || "Offset Well"}
@@ -431,7 +446,9 @@ export const WellsPage: React.FC = () => {
                           Water Depth
                         </span>
                         <span className="font-semibold text-[var(--navy)] block">
-                          {w.water_depth_m ? `${w.water_depth_m} m` : "84 m"}
+                          {w.water_depth_m !== undefined && w.water_depth_m !== null
+                            ? (w.water_depth_m === 0 ? "0 m (Onshore)" : `${w.water_depth_m} m`)
+                            : (w.field?.toLowerCase().includes("onshore") || w.field?.toLowerCase().includes("assam") ? "0 m (Onshore)" : "N/A")}
                         </span>
                       </div>
                       <div>
@@ -439,7 +456,7 @@ export const WellsPage: React.FC = () => {
                           Surface Latitude
                         </span>
                         <span className="font-mono text-[var(--navy)] block text-[11.5px]">
-                          {w.latitude ? `${w.latitude.toFixed(4)}° N` : "58.4417° N"}
+                          {w.latitude ? `${w.latitude.toFixed(4)}° N` : (w.well_id?.includes("15/9") ? "58.4417° N" : "N/A")}
                         </span>
                       </div>
                       <div>
@@ -447,7 +464,7 @@ export const WellsPage: React.FC = () => {
                           Surface Longitude
                         </span>
                         <span className="font-mono text-[var(--navy)] block text-[11.5px]">
-                          {w.longitude ? `${w.longitude.toFixed(4)}° E` : "1.8878° E"}
+                          {w.longitude ? `${w.longitude.toFixed(4)}° E` : (w.well_id?.includes("15/9") ? "1.8878° E" : "N/A")}
                         </span>
                       </div>
                     </div>
@@ -567,16 +584,18 @@ export const WellsPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-[var(--text-muted)]">
-                          {w.operator || "Equinor"}
+                          {w.operator || "Oil and Natural Gas Corporation Ltd."}
                         </td>
                         <td className="py-3.5 px-4 text-[var(--text-muted)]">
                           {w.field || "Volve"}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-[11.5px] text-[var(--text-muted)]">
-                          {w.latitude ? `${w.latitude.toFixed(4)}°N, ${w.longitude?.toFixed(4)}°E` : "58.44°N, 1.89°E"}
+                          {w.latitude ? `${w.latitude.toFixed(4)}°N, ${w.longitude?.toFixed(4)}°E` : (w.well_id?.includes("15/9") ? "58.44°N, 1.89°E" : "N/A")}
                         </td>
                         <td className="py-3.5 px-4 font-medium text-[var(--navy)]">
-                          {w.water_depth_m ? `${w.water_depth_m} m` : "84 m"}
+                          {w.water_depth_m !== undefined && w.water_depth_m !== null
+                            ? (w.water_depth_m === 0 ? "0 m (Onshore)" : `${w.water_depth_m} m`)
+                            : (w.field?.toLowerCase().includes("onshore") || w.field?.toLowerCase().includes("assam") ? "0 m (Onshore)" : "N/A")}
                         </td>
                         <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-2">

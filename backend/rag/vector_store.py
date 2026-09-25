@@ -165,6 +165,14 @@ class ChromaVectorStore:
     def count(self) -> int:
         return self.collection.count()
 
+    def delete_chunks_by_doc_id(self, doc_id: str):
+        """Removes all chunks associated with a specific doc_id from ChromaDB collection."""
+        try:
+            self.collection.delete(where={"doc_id": {"$eq": doc_id}})
+            logger.info(f"Deleted existing vector chunks for doc_id '{doc_id}'")
+        except Exception as e:
+            logger.warning(f"ChromaDB delete by doc_id failed: {e}")
+
     def clear(self):
         """Completely purges all indexed vectors from ChromaDB collection."""
         try:

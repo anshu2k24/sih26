@@ -325,7 +325,11 @@ export const OffsetWellIntelligence: React.FC<OffsetWellIntelligenceProps> = ({
                 </div>
                 <div style={glassCardStyle} className="p-4 flex flex-col" {...hoverEffectProps}>
                   <span className="text-[#737373] text-[10px] font-[600] uppercase tracking-wider mb-1">WATER DEPTH</span>
-                  <span className="text-[#FF7A00] font-[600] text-[16px]">{metadata?.water_depth_m ? `${metadata.water_depth_m} m` : "84 m"}</span>
+                  <span className="text-[#FF7A00] font-[600] text-[16px]">
+                    {metadata?.water_depth_m !== undefined && metadata?.water_depth_m !== null
+                      ? (metadata.water_depth_m === 0 ? "0 m (Onshore)" : `${metadata.water_depth_m} m`)
+                      : "N/A"}
+                  </span>
                 </div>
                 <div style={glassCardStyle} className="p-4 flex flex-col" {...hoverEffectProps}>
                   <span className="text-[#737373] text-[10px] font-[600] uppercase tracking-wider mb-1">SLOT</span>

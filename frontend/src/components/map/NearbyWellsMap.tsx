@@ -182,23 +182,19 @@ export const NearbyWellsMap: React.FC<NearbyWellsMapProps> = ({
       } else if (activeWellItem?.latitude && activeWellItem?.longitude) {
         setActiveWellCoords([activeWellItem.longitude, activeWellItem.latitude]);
       } else {
-        setActiveWellCoords([1.88778, 58.44168]); // Default Volve field center
+        const isNorthSea = selectedWell?.includes("15/9") || selectedWell?.toLowerCase().includes("volve");
+        setActiveWellCoords(isNorthSea ? [1.88778, 58.44168] : [94.9120, 27.4728]);
       }
     });
   }, [selectedWell, radiusKm, activeWellItem]);
 
-  // Maintain the user's preferred regional view (showing Scottish coast, Norway coast, and North Sea basin)
+  // Center map on the active well's geographic location
   useEffect(() => {
-    if (lastFitWellId.current === null) {
-      // Preserve user's default regional view frame on initial load
-      lastFitWellId.current = selectedWell;
-      return;
-    }
-
     if (activeWellCoords && mapRef.current && lastFitWellId.current !== selectedWell) {
+      const isNorthSea = activeWellCoords[1] > 50;
       mapRef.current.flyTo({
-        center: [2.6, 58.7],
-        zoom: 5.85,
+        center: activeWellCoords,
+        zoom: isNorthSea ? 5.85 : 9.5,
         duration: 1200,
       });
       lastFitWellId.current = selectedWell;
@@ -377,9 +373,9 @@ export const NearbyWellsMap: React.FC<NearbyWellsMapProps> = ({
               key={selectedLayer}
               ref={mapRef}
               initialViewState={{
-                longitude: 2.6,
-                latitude: 58.7,
-                zoom: 5.85,
+                longitude: activeWellCoords ? activeWellCoords[0] : 94.9120,
+                latitude: activeWellCoords ? activeWellCoords[1] : 27.4728,
+                zoom: activeWellCoords && activeWellCoords[1] < 50 ? 9.5 : 5.85,
               }}
               minZoom={4.0}
               maxZoom={selectedLayer === "satellite" ? 12.5 : 18.0}

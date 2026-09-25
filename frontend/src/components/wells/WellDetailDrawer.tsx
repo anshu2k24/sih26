@@ -242,16 +242,20 @@ export const WellDetailDrawer: React.FC<WellDetailDrawerProps> = ({ well, onClos
               <SpecBox label="Platform Slot" value={well.slot_name || "Subsea Template A"} />
               <SpecBox
                 label="Water Depth"
-                value={well.water_depth_m ? `${well.water_depth_m} meters` : "84.0 meters"}
+                value={
+                  well.water_depth_m !== undefined && well.water_depth_m !== null
+                    ? (well.water_depth_m === 0 ? "0 m (Onshore)" : `${well.water_depth_m} meters`)
+                    : (well.field?.toLowerCase().includes("onshore") || well.field?.toLowerCase().includes("assam") ? "0 m (Onshore)" : "N/A")
+                }
               />
               <SpecBox
                 label="Surface Latitude"
-                value={well.latitude ? `${well.latitude.toFixed(5)}° N` : "58.44168° N"}
+                value={well.latitude ? `${well.latitude.toFixed(5)}° N` : (well.well_id?.includes("15/9") ? "58.44168° N" : "N/A")}
                 mono
               />
               <SpecBox
                 label="Surface Longitude"
-                value={well.longitude ? `${well.longitude.toFixed(5)}° E` : "1.88778° E"}
+                value={well.longitude ? `${well.longitude.toFixed(5)}° E` : (well.well_id?.includes("15/9") ? "1.88778° E" : "N/A")}
                 mono
               />
             </div>

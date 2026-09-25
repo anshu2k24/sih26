@@ -83,13 +83,63 @@ class ImagePreprocessor:
         return rotated
 
     @staticmethod
+    def detect_blur(image: np.ndarray) -> float:
+        """Computes Laplacian variance to estimate image blurriness (lower = blurrier)."""
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+        return cv2.Laplacian(gray, cv2.CV_64F).var()
+
+    @staticmethod
+    def deblur_and_sharpen(image: np.ndarray) -> np.ndarray:
+        """
+        Recovers text clarity on blurry document scans using:
+        1. Multi-scale Unsharp Masking
+        2. High-Boost edge amplification
+        3. Faint character reconstruction
+        """
+        # Determine blur metric
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+        blur_val = cv2.Laplacian(gray, cv2.CV_64F).var()
+
+        # If image is noticeably blurry (variance < 250), apply stronger deblurring
+        strength = 1.8 if blur_val < 150 else 1.3 if blur_val < 300 else 0.8
+        
+        # Unsharp Masking
+        blurred = cv2.GaussianBlur(image, (0, 0), 2.5)
+        unsharp = cv2.addWeighted(image, 1.0 + strength, blurred, -strength, 0)
+
+        # High-pass sharpening kernel to crisp up character strokes
+        kernel = np.array([
+            [-0.5, -1.0, -0.5],
+            [-1.0,  7.0, -1.0],
+            [-0.5, -1.0, -0.5]
+        ], dtype=np.float32)
+        
+        sharpened = cv2.filter2D(unsharp, -1, kernel * 0.25 + np.eye(3)[1, 1] * 0.75)
+        return np.clip(sharpened, 0, 255).astype(np.uint8)
+
+    @staticmethod
+    def upscale_lowres(image: np.ndarray) -> np.ndarray:
+        """
+        Upsamples low-resolution or small document images using Bicubic interpolation
+        to ensure minimum character stroke width for OCR engines.
+        """
+        h, w = image.shape[:2]
+        max_dim = max(h, w)
+        if max_dim < 1600:
+            scale = min(2.0, 1800.0 / max_dim)
+            new_w = int(w * scale)
+            new_h = int(h * scale)
+            return cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_CUBIC)
+        return image
+
+    @staticmethod
     def denoise(image: np.ndarray) -> np.ndarray:
         """
-        Fast noise reduction preserving sharp text edges without slow bilateral filter overhead.
+        Edge-preserving noise reduction that does not blur sharp letter edges.
         """
         if len(image.shape) == 3:
-            # Fast 3x3 Gaussian smoothing across color channels
-            return cv2.GaussianBlur(image, (3, 3), 0)
+            # Fast bilateral-style edge-preserving filter
+            return cv2.edgePreservingFilter(image, flags=cv2.RECURS_FILTER, sigma_s=40, sigma_r=0.3)
         else:
             return cv2.GaussianBlur(image, (3, 3), 0)
 
@@ -99,7 +149,7 @@ class ImagePreprocessor:
         Fast CLAHE (Contrast Limited Adaptive Histogram Equalization).
         Normalizes local illumination, sharpening faded inks and photocopied forms.
         """
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
         if len(image.shape) == 3:
             lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
             l, a, b = cv2.split(lab)
@@ -113,8 +163,8 @@ class ImagePreprocessor:
     def preprocess_page(cls, image_input) -> Image.Image:
         """
         Full per-page preprocessing pipeline:
-        1. Deskew -> 2. Denoise -> 3. Adaptive Contrast Normalization
-        Returns clean PIL Image ready for VLM OCR inference.
+        1. Upscale if low-res -> 2. Deskew -> 3. Edge-Preserving Denoise -> 4. Deblur & Sharpen -> 5. CLAHE Contrast Normalization
+        Returns high-fidelity PIL Image ready for accurate OCR extraction even from blurry scans.
         """
         if isinstance(image_input, (bytes, bytearray)):
             cv_img = cv2.imdecode(np.frombuffer(image_input, np.uint8), cv2.IMREAD_COLOR)
@@ -128,11 +178,15 @@ class ImagePreprocessor:
         if cv_img is None:
             raise ValueError("Failed to decode image for preprocessing")
 
-        # 1. Deskew
-        deskewed = cls.deskew(cv_img)
-        # 2. Denoise
+        # 1. Upscale if low resolution
+        upscaled = cls.upscale_lowres(cv_img)
+        # 2. Deskew
+        deskewed = cls.deskew(upscaled)
+        # 3. Edge-preserving Denoise
         denoised = cls.denoise(deskewed)
-        # 3. Adaptive Contrast Normalization (CLAHE)
-        normalized = cls.adaptive_contrast_normalization(denoised)
+        # 4. Deblur and Sharpen
+        sharpened = cls.deblur_and_sharpen(denoised)
+        # 5. Adaptive Contrast Normalization (CLAHE)
+        normalized = cls.adaptive_contrast_normalization(sharpened)
 
         return cls.cv_to_pil(normalized)

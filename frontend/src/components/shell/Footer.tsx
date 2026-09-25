@@ -5,9 +5,7 @@ import { ChevronRight, Clock } from "lucide-react";
 /**
  * Global platform footer — dark navy/cyan "government enterprise" treatment,
  * rendered once by AppLayout so it appears at the bottom of every authenticated
- * page (Dashboard included). Distinct from the rest of the light ORIS UI by
- * design: it's meant to read as the platform's closing shell, not another
- * dashboard section.
+ * page.
  */
 
 const CYAN = "#38bdf8";
@@ -36,7 +34,7 @@ const FooterLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, c
 );
 
 const FooterColumn: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <div className="min-w-[140px]">
+  <div className="min-w-[130px]">
     <h3 className="text-[12px] font-bold uppercase tracking-[0.14em] text-white">{title}</h3>
     <span className="mt-2 block h-[2px] w-6 rounded-full" style={{ background: "var(--orange)" }} />
     <ul className="mt-3.5 space-y-2.5">{children}</ul>
@@ -51,52 +49,52 @@ export const Footer: React.FC = () => {
       {/* thin glowing cyan border along the top edge */}
       <div className="h-px w-full" style={{ background: `linear-gradient(90deg, transparent, ${CYAN}, transparent)`, boxShadow: `0 0 12px ${CYAN}` }} />
 
-      {/* Main footer body with natural, cohesive spacing */}
-      <div className="max-w-[1360px] mx-auto px-6 py-8">
-        <div className="flex flex-col md:flex-row items-start gap-12 lg:gap-20">
+      {/* Main footer body with pages positioned cleanly beside one another */}
+      <div className="max-w-[1600px] mx-auto px-6 py-7">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-10">
           {/* Brand block */}
           <div className="max-w-md shrink-0">
-            <div className="flex items-center gap-3.5">
-              <img src="/oris-icon-dark.png" alt="ORIS" className="w-12 h-12 object-contain shrink-0" />
+            <div className="flex items-center gap-3">
+              <img src="/oris-icon-dark.png" alt="ORIS" className="w-10 h-10 object-contain shrink-0" />
               <div className="leading-tight">
-                <div className="text-[22px] font-extrabold tracking-tight text-white">ORIS</div>
+                <div className="text-[20px] font-extrabold tracking-tight text-white">ORIS</div>
                 <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-300/80">
                   Oil Field Risk and Intelligence System
                 </div>
               </div>
             </div>
-            <p className="mt-3.5 text-[13px] leading-relaxed text-slate-400">
-              An integrated operations platform for well monitoring, drilling risk assessment, historical analysis and informed engineering decision-making.
+            <p className="mt-3 text-[13px] leading-relaxed text-slate-400">
+              An integrated operational intelligence platform for real-time well monitoring, drilling risk assessment, historical analysis, and informed engineering decision-making.
             </p>
           </div>
 
-          {/* Navigation link columns */}
-          <div className="flex flex-wrap gap-12 lg:gap-16">
+          {/* Navigation link columns positioned beside one another */}
+          <div className="flex items-start gap-12 sm:gap-20">
             <FooterColumn title="Quick Links">
               <FooterLink to="/dashboard">Dashboard</FooterLink>
               <FooterLink to="/live">Live Telemetry</FooterLink>
               <FooterLink to="/map">Well Map</FooterLink>
+              <FooterLink to="/incidents">Risk Analysis</FooterLink>
               <FooterLink to="/wells">Historical Wells</FooterLink>
             </FooterColumn>
 
             <FooterColumn title="Operations">
               <FooterLink to="/documents">Documents &amp; OCR</FooterLink>
               <FooterLink to="/rag">Well Intelligence</FooterLink>
-              <FooterLink to="/incidents">Risk Analysis</FooterLink>
               <FooterLink to="/worker-safety">Worker Safety</FooterLink>
             </FooterColumn>
           </div>
         </div>
       </div>
 
-      {/* Bottom bar with ItWorksOnMyMachine copyright and live IST clock */}
-      <div className="border-t" style={{ borderColor: "rgba(148,163,184,0.10)" }}>
-        <div className="max-w-[1360px] mx-auto px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-slate-400">
-          <div className="flex items-center gap-1.5">
+      {/* Unified single bottom bar: Copyright/Name on Left, Date & Time on Right */}
+      <div className="border-t" style={{ borderColor: "rgba(148,163,184,0.12)" }}>
+        <div className="max-w-[1600px] mx-auto px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-slate-400">
+          <div className="flex items-center gap-2">
             <span>&copy; {new Date().getFullYear()}</span>
-            <span className="font-semibold text-slate-300">ItWorksOnMyMachine</span>
+            <span className="font-semibold text-slate-200">ItWorksOnMyMachine</span>
             <span className="text-slate-600">&bull;</span>
-            <span className="text-slate-500">All rights reserved</span>
+            <span className="text-slate-400">All rights reserved</span>
           </div>
 
           <div className="flex items-center gap-2 text-slate-400">

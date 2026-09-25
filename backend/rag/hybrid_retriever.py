@@ -72,6 +72,16 @@ class HybridRetriever:
         if tokenized_corpus:
             self.bm25 = BM25Okapi(tokenized_corpus)
 
+    def delete_chunks_by_doc_id(self, doc_id: str):
+        """Purges old document chunks from both ChromaDB and BM25 index."""
+        self.vector_store.delete_chunks_by_doc_id(doc_id)
+        self.corpus_chunks = [c for c in self.corpus_chunks if c.metadata.get("doc_id") != doc_id]
+        tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
+        if tokenized_corpus:
+            self.bm25 = BM25Okapi(tokenized_corpus)
+        else:
+            self.bm25 = None
+
     def clear(self):
         """Clears both persistent ChromaDB vector store and in-memory BM25 index."""
         self.vector_store.clear()

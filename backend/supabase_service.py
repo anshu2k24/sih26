@@ -2,10 +2,12 @@ import csv
 import io
 import json
 import logging
+import re
 import shutil
 import sqlite3
 import threading
 import time
+from datetime import datetime, timezone
 import xml.sax.saxutils
 from pathlib import Path
 from typing import List, Dict, Any, Optional
@@ -35,6 +37,7 @@ except Exception as e:
     supabase_client = None
 
 _supabase_offline = False
+_supabase_registered_wells_table_exists = True
 
 def _get_sqlite_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(LOCAL_DOCS_DB_PATH, timeout=30.0)
@@ -62,18 +65,261 @@ def _init_local_db():
                 fileUrl TEXT,
                 confidence REAL,
                 ocrData TEXT,
+                fileHash TEXT,
+                latitude REAL,
+                longitude REAL,
                 created_at REAL
             )
         """)
+        try:
+            conn.execute("ALTER TABLE documents ADD COLUMN fileHash TEXT;")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE documents ADD COLUMN latitude REAL;")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE documents ADD COLUMN longitude REAL;")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE documents ADD COLUMN water_depth_m REAL;")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE documents ADD COLUMN operator TEXT;")
+        except Exception:
+            pass
         conn.execute("CREATE INDEX IF NOT EXISTS idx_docs_filename ON documents(fileName);")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS registered_wells (
+                well_id TEXT PRIMARY KEY,
+                name TEXT,
+                field TEXT,
+                operator TEXT,
+                status TEXT,
+                current_md REAL,
+                tvd REAL,
+                water_depth_m REAL,
+                slot_name TEXT,
+                source TEXT,
+                latitude REAL,
+                longitude REAL,
+                last_timestamp TEXT,
+                created_at REAL
+            )
+        """)
+        try:
+            conn.execute("ALTER TABLE registered_wells ADD COLUMN latitude REAL;")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE registered_wells ADD COLUMN longitude REAL;")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE registered_wells ADD COLUMN water_depth_m REAL;")
+        except Exception:
+            pass
         conn.commit()
 
 _init_local_db()
 
-def get_existing_document(file_name: str) -> Optional[Dict[str, Any]]:
-    """Checks if a document with the exact same fileName already exists in SQLite."""
+def register_or_update_well(well_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Registers or updates a well discovered via document OCR or telemetry ingestion."""
+    well_id = (
+        well_data.get("well_id") 
+        or well_data.get("wellId") 
+        or well_data.get("well_name") 
+        or well_data.get("wellName") 
+        or ""
+    ).strip()
+    if not well_id or well_id.lower() in ["unknown well", "unknown-well", "unknown", "none", "null"]:
+        return {}
+
+    name = well_data.get("name") or well_data.get("well_name") or well_data.get("wellName") or f"Well {well_id}"
+    field = well_data.get("field") or well_data.get("location") or "Assam / Offshore Basin"
+    operator = well_data.get("operator") or "Equinor / ONGC"
+    status = well_data.get("status") or "COMPLETED"
+    
+    raw_md = str(well_data.get("current_md") or 3000.0)
+    clean_md = re.sub(r"[^\d.]", "", raw_md)
+    try:
+        current_md = float(clean_md) if clean_md else 3000.0
+    except ValueError:
+        current_md = 3000.0
+
+    raw_tvd = well_data.get("tvd")
+    if raw_tvd is not None:
+        try:
+            tvd = float(re.sub(r"[^\d.]", "", str(raw_tvd)))
+        except ValueError:
+            tvd = round(current_md * 0.88, 2)
+    else:
+        tvd = round(current_md * 0.88, 2)
+
+    raw_wd = well_data.get("water_depth_m")
+    if raw_wd is None:
+        raw_wd = well_data.get("water_depth")
+    try:
+        water_depth_m = float(raw_wd) if raw_wd is not None else None
+    except (ValueError, TypeError):
+        water_depth_m = None
+
+    slot_name = well_data.get("slot_name") or "Exploration Slot"
+    source = well_data.get("source") or "Document OCR"
+    last_timestamp = well_data.get("last_timestamp") or well_data.get("uploadedAt") or datetime.now(timezone.utc).isoformat()
+    
+    raw_lat = well_data.get("latitude")
+    raw_lon = well_data.get("longitude")
+    try:
+        latitude = float(raw_lat) if raw_lat is not None else None
+    except (ValueError, TypeError):
+        latitude = None
+    try:
+        longitude = float(raw_lon) if raw_lon is not None else None
+    except (ValueError, TypeError):
+        longitude = None
+
+    with _db_write_lock:
+        with _get_sqlite_conn() as conn:
+            conn.execute("""
+                INSERT INTO registered_wells 
+                (well_id, name, field, operator, status, current_md, tvd, water_depth_m, slot_name, source, latitude, longitude, last_timestamp, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(well_id) DO UPDATE SET
+                    name = CASE WHEN excluded.name IS NOT NULL AND excluded.name != '' THEN excluded.name ELSE registered_wells.name END,
+                    field = CASE WHEN excluded.field IS NOT NULL AND excluded.field != '' THEN excluded.field ELSE registered_wells.field END,
+                    operator = CASE WHEN excluded.operator IS NOT NULL AND excluded.operator != '' THEN excluded.operator ELSE registered_wells.operator END,
+                    status = excluded.status,
+                    current_md = CASE WHEN excluded.current_md > 0 THEN excluded.current_md ELSE registered_wells.current_md END,
+                    tvd = CASE WHEN excluded.tvd > 0 THEN excluded.tvd ELSE registered_wells.tvd END,
+                    water_depth_m = CASE WHEN excluded.water_depth_m IS NOT NULL THEN excluded.water_depth_m ELSE registered_wells.water_depth_m END,
+                    latitude = CASE WHEN excluded.latitude IS NOT NULL THEN excluded.latitude ELSE registered_wells.latitude END,
+                    longitude = CASE WHEN excluded.longitude IS NOT NULL THEN excluded.longitude ELSE registered_wells.longitude END,
+                    last_timestamp = excluded.last_timestamp
+            """, (well_id, name, field, operator, status, current_md, tvd, water_depth_m, slot_name, source, latitude, longitude, last_timestamp, time.time()))
+            conn.commit()
+
+        global _supabase_registered_wells_table_exists
+        if supabase_client and not _supabase_offline and _supabase_registered_wells_table_exists:
+            try:
+                supabase_client.table("registered_wells").upsert({
+                    "well_id": well_id,
+                    "name": name,
+                    "field": field,
+                    "operator": operator,
+                    "status": status,
+                    "current_md": current_md,
+                    "tvd": tvd,
+                    "water_depth_m": water_depth_m,
+                    "slot_name": slot_name,
+                    "source": source,
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "last_timestamp": last_timestamp
+                }).execute()
+            except Exception as e:
+                err_str = str(e)
+                if "PGRST205" in err_str or "Could not find the table" in err_str:
+                    _supabase_registered_wells_table_exists = False
+                logger.debug(f"Supabase registered_wells sync skipped: {e}")
+
+    return {
+        "well_id": well_id,
+        "name": name,
+        "field": field,
+        "operator": operator,
+        "status": status,
+        "current_md": current_md,
+        "tvd": tvd,
+        "water_depth_m": water_depth_m,
+        "slot_name": slot_name,
+        "source": source,
+        "latitude": latitude,
+        "longitude": longitude,
+        "last_timestamp": last_timestamp
+    }
+
+def get_registered_wells() -> List[Dict[str, Any]]:
+    """Fetches all registered wells from SQLite."""
     with _get_sqlite_conn() as conn:
-        row = conn.execute("SELECT * FROM documents WHERE fileName = ?", (file_name,)).fetchone()
+        rows = conn.execute("SELECT * FROM registered_wells ORDER BY created_at DESC").fetchall()
+        return [dict(r) for r in rows]
+
+def sync_wells_from_documents():
+    """Extracts all well IDs present in documents table and ensures they are in registered_wells."""
+    with _get_sqlite_conn() as conn:
+        try:
+            rows = conn.execute("""
+                SELECT wellId, location, depth, status, uploadedAt, date, latitude, longitude, water_depth_m, ocrData 
+                FROM documents 
+                WHERE wellId IS NOT NULL AND TRIM(wellId) != ''
+            """).fetchall()
+        except Exception:
+            rows = conn.execute("""
+                SELECT wellId, location, depth, status, uploadedAt, date, latitude, longitude, ocrData 
+                FROM documents 
+                WHERE wellId IS NOT NULL AND TRIM(wellId) != ''
+            """).fetchall()
+
+        for r in rows:
+            w_id = (r["wellId"] or "").strip()
+            if w_id and w_id.lower() not in ["unknown well", "unknown", "none", "null"]:
+                d_str = r["depth"] or "3000"
+                clean_d = re.sub(r"[^\d.]", "", d_str)
+                try:
+                    num_depth = float(clean_d) if clean_d else 3000.0
+                except ValueError:
+                    num_depth = 3000.0
+
+                raw_wd = r["water_depth_m"] if "water_depth_m" in r.keys() else None
+                op_val = "Equinor / ONGC"
+                field_val = r["location"] or "Assam / Offshore Basin"
+                if r["ocrData"]:
+                    try:
+                        p_data = json.loads(r["ocrData"])
+                        p_f = p_data.get("parsed_fields", {})
+                        if raw_wd is None:
+                            raw_wd = p_f.get("water_depth_m") or p_f.get("water_depth")
+                        op_val = p_f.get("operator") or p_f.get("personnel") or op_val
+                        if not field_val or "Offshore Basin" in field_val:
+                            field_val = p_f.get("location") or field_val
+                    except Exception:
+                        pass
+                try:
+                    wd_val = float(raw_wd) if raw_wd is not None else None
+                except (ValueError, TypeError):
+                    wd_val = None
+
+                register_or_update_well({
+                    "well_id": w_id,
+                    "name": f"Well {w_id}",
+                    "field": field_val,
+                    "operator": op_val,
+                    "status": "COMPLETED",
+                    "current_md": num_depth,
+                    "tvd": round(num_depth * 0.88, 2),
+                    "water_depth_m": wd_val,
+                    "latitude": r["latitude"],
+                    "longitude": r["longitude"],
+                    "last_timestamp": r["uploadedAt"] or r["date"] or datetime.now(timezone.utc).isoformat(),
+                    "source": "Document OCR"
+                })
+
+# Run sync on startup so any previously parsed wells populate registered_wells immediately
+sync_wells_from_documents()
+
+def get_existing_document(file_name: str, file_hash: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Checks if a document with identical fileHash or case-insensitive fileName already exists in SQLite."""
+    with _get_sqlite_conn() as conn:
+        row = None
+        if file_hash:
+            row = conn.execute("SELECT * FROM documents WHERE fileHash = ?", (file_hash,)).fetchone()
+        if not row and file_name:
+            clean_name = file_name.strip()
+            row = conn.execute("SELECT * FROM documents WHERE LOWER(fileName) = LOWER(?)", (clean_name,)).fetchone()
         if row:
             d = dict(row)
             if d.get("ocrData"):
@@ -149,23 +395,97 @@ def upload_file_to_supabase(file_bytes: bytes, file_name: str, content_type: str
 def insert_document_record(record: Dict[str, Any]) -> Dict[str, Any]:
     """Inserts parsed telemetry document record into local SQLite and Supabase with deduplication."""
     file_name = record.get("fileName", "Report.pdf")
+    file_hash = record.get("fileHash")
 
     with _db_write_lock:
         with _get_sqlite_conn() as conn:
-            # Deduplication: Check if document with identical fileName already exists
-            existing = conn.execute("SELECT id, slNo FROM documents WHERE fileName = ?", (file_name,)).fetchone()
+            is_duplicate = False
+            existing = None
+            if file_hash:
+                existing = conn.execute("SELECT id, slNo FROM documents WHERE fileHash = ?", (file_hash,)).fetchone()
+            if not existing and file_name:
+                clean_name = file_name.strip()
+                existing = conn.execute("SELECT id, slNo FROM documents WHERE LOWER(fileName) = LOWER(?)", (clean_name,)).fetchone()
+
             if existing:
                 doc_id = existing["id"]
                 assigned_sl = existing["slNo"]
+                is_duplicate = True
             else:
                 doc_id = record.get("id") or f"doc_{int(time.time()*1000)}"
                 row = conn.execute("SELECT COALESCE(MAX(slNo), 0) as max_sl FROM documents").fetchone()
                 assigned_sl = (row["max_sl"] if row else 0) + 1
+                is_duplicate = False
+
+        raw_lat = record.get("latitude")
+        raw_lon = record.get("longitude")
+        if raw_lat is None or raw_lon is None:
+            ocr_p = record.get("ocrData") or {}
+            if isinstance(ocr_p, dict):
+                p_fields = ocr_p.get("parsed_fields") or {}
+                if raw_lat is None:
+                    raw_lat = p_fields.get("latitude")
+                if raw_lon is None:
+                    raw_lon = p_fields.get("longitude")
+        try:
+            latitude = float(raw_lat) if raw_lat is not None else None
+        except (ValueError, TypeError):
+            latitude = None
+        try:
+            longitude = float(raw_lon) if raw_lon is not None else None
+        except (ValueError, TypeError):
+            longitude = None
+
+        # Resolve well identifier: if wellId does not exist, use well_name or parsed_fields
+        p_fields = (record.get("ocrData") or {}).get("parsed_fields") or {}
+        well_candidate = (
+            record.get("wellId")
+            or record.get("well_id")
+            or record.get("well_name")
+            or record.get("wellName")
+            or p_fields.get("well_name")
+            or p_fields.get("wellId")
+            or p_fields.get("well_id")
+            or ""
+        )
+        invalid_well_ids = {
+            "unknown-well", "unknown well", "unknown", "null", "none", "n/a", 
+            "identification", "identifier", "well", "type", "clean", 
+            "1d", "y", "report", "well identification", ""
+        }
+        if not well_candidate or str(well_candidate).strip().lower() in invalid_well_ids:
+            fn_well = SchemaParser._extract_well_from_filename(file_name)
+            if fn_well:
+                well_candidate = fn_well
+            else:
+                well_candidate = "UNKNOWN-WELL"
+        well_candidate = str(well_candidate).strip()
+
+        raw_wd = record.get("water_depth_m")
+        if raw_wd is None:
+            raw_wd = record.get("water_depth")
+        if raw_wd is None:
+            ocr_p = record.get("ocrData") or {}
+            if isinstance(ocr_p, dict):
+                p_fields = ocr_p.get("parsed_fields") or {}
+                raw_wd = p_fields.get("water_depth_m") or p_fields.get("water_depth") or p_fields.get("wd")
+        try:
+            water_depth_m = float(str(raw_wd).replace(":", ".").replace("m", "").strip()) if raw_wd is not None else None
+        except (ValueError, TypeError):
+            water_depth_m = None
+
+        raw_operator = record.get("operator")
+        if not raw_operator:
+            ocr_p = record.get("ocrData") or {}
+            if isinstance(ocr_p, dict):
+                p_fields = ocr_p.get("parsed_fields") or {}
+                raw_operator = p_fields.get("operator") or p_fields.get("personnel")
+        operator_val = raw_operator or "Equinor / ONGC"
 
         new_doc = {
             "id": doc_id,
             "slNo": assigned_sl,
-            "wellId": record.get("wellId", "UNKNOWN-WELL"),
+            "wellId": well_candidate,
             "location": record.get("location", "Offshore Basin"),
             "uploadedAt": record.get("uploadedAt") or time.strftime("%b %d, %Y %I:%M %p"),
             "status": record.get("status", "Pending"),
@@ -178,48 +498,112 @@ def insert_document_record(record: Dict[str, Any]) -> Dict[str, Any]:
             "fileSize": record.get("fileSize", "1.2 MB"),
             "fileUrl": record.get("fileUrl", ""),
             "confidence": record.get("confidence", 0.95),
-            "ocrData": record.get("ocrData", {})
+            "ocrData": record.get("ocrData", {}),
+            "fileHash": file_hash,
+            "latitude": latitude,
+            "longitude": longitude,
+            "water_depth_m": water_depth_m,
+            "operator": operator_val
         }
 
         # Synchronize caller record so it holds the exact persisted doc ID & serial number
         record["id"] = new_doc["id"]
         record["slNo"] = new_doc["slNo"]
+        record["latitude"] = new_doc["latitude"]
+        record["longitude"] = new_doc["longitude"]
+        record["water_depth_m"] = new_doc["water_depth_m"]
+        record["operator"] = new_doc["operator"]
+        if is_duplicate:
+            record["_already_exists"] = True
+            new_doc["_already_exists"] = True
+            record["message"] = f"File '{file_name}' has already been added and parsed."
+            new_doc["message"] = f"File '{file_name}' has already been added and parsed."
 
         # 1. Local SQLite persistence
         ocr_json = json.dumps(new_doc["ocrData"])
         with _get_sqlite_conn() as conn:
             conn.execute("""
                 INSERT OR REPLACE INTO documents 
-                (id, slNo, wellId, location, uploadedAt, status, remarks, depth, date, solution, fileType, fileName, fileSize, fileUrl, confidence, ocrData, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, slNo, wellId, location, uploadedAt, status, remarks, depth, date, solution, fileType, fileName, fileSize, fileUrl, confidence, ocrData, fileHash, latitude, longitude, water_depth_m, operator, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 new_doc["id"], new_doc["slNo"], new_doc["wellId"], new_doc["location"],
                 new_doc["uploadedAt"], new_doc["status"], new_doc["remarks"], new_doc["depth"],
                 new_doc["date"], new_doc["solution"], new_doc["fileType"], new_doc["fileName"],
-                new_doc["fileSize"], new_doc["fileUrl"], new_doc["confidence"], ocr_json, time.time()
+                new_doc["fileSize"], new_doc["fileUrl"], new_doc["confidence"], ocr_json,
+                new_doc.get("fileHash"), new_doc.get("latitude"), new_doc.get("longitude"),
+                new_doc.get("water_depth_m"), new_doc.get("operator"), time.time()
             ))
             conn.commit()
 
-        # Supabase storage only: zero writes to present database tables
+        # Register well if valid wellId found
+        well_id = (new_doc.get("wellId") or "").strip()
+        if well_id and well_id.lower() not in ["unknown well", "unknown", "none", "null"]:
+            clean_d = re.sub(r"[^\d.]", "", str(new_doc.get("depth", "3000")))
+            try:
+                num_depth = float(clean_d) if clean_d else 3000.0
+            except ValueError:
+                num_depth = 3000.0
+            register_or_update_well({
+                "well_id": well_id,
+                "name": f"Well {well_id}",
+                "field": new_doc.get("location") or "Assam / Offshore Basin",
+                "operator": operator_val,
+                "status": "COMPLETED",
+                "current_md": num_depth,
+                "tvd": round(num_depth * 0.88, 2),
+                "water_depth_m": water_depth_m,
+                "latitude": new_doc.get("latitude"),
+                "longitude": new_doc.get("longitude"),
+                "last_timestamp": new_doc.get("uploadedAt") or new_doc.get("date"),
+                "source": "Document OCR"
+            })
+
         return new_doc
 
 def fetch_all_documents() -> List[Dict[str, Any]]:
-    """Fetches all indexed telemetry documents from local SQLite."""
+    """Fetches all indexed telemetry documents from local SQLite with strict deduplication."""
     with _get_sqlite_conn() as conn:
         rows = conn.execute("SELECT * FROM documents ORDER BY slNo ASC, created_at ASC").fetchall()
         docs = []
+        seen_names = set()
+        seen_ids = set()
         for r in rows:
             d = dict(r)
+            f_name = (d.get("fileName") or "").strip().lower()
+            doc_id = d.get("id")
+            if (f_name and f_name in seen_names) or (doc_id and doc_id in seen_ids):
+                continue
+            if f_name:
+                seen_names.add(f_name)
+            if doc_id:
+                seen_ids.add(doc_id)
             if d.get("ocrData"):
                 try:
                     d["ocrData"] = json.loads(d["ocrData"])
                 except Exception:
                     pass
             docs.append(d)
+        
+        # Ensure clean sequential numbering
+        for idx, doc in enumerate(docs):
+            doc["slNo"] = idx + 1
         return docs
 
 def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Updates verified telemetry parameters in dedicated store."""
+    fields = dict(fields)
+    if "well_name" in fields and ("wellId" not in fields or not fields.get("wellId")):
+        fields["wellId"] = fields["well_name"]
+    elif "wellId" in fields and not fields.get("wellId") and "well_name" in fields:
+        fields["wellId"] = fields["well_name"]
+
+    if "water_depth" in fields and "water_depth_m" not in fields:
+        try:
+            fields["water_depth_m"] = float(fields["water_depth"]) if fields["water_depth"] is not None else None
+        except Exception:
+            pass
+
     with _get_sqlite_conn() as conn:
         set_clauses = []
         params = []
@@ -240,6 +624,36 @@ def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, A
                     doc["ocrData"] = json.loads(doc["ocrData"])
                 except Exception:
                     pass
+            w_id = (doc.get("wellId") or "").strip()
+            if w_id and w_id.lower() not in ["unknown well", "unknown", "none", "null"]:
+                clean_d = re.sub(r"[^\d.]", "", str(doc.get("depth", "3000")))
+                try:
+                    num_depth = float(clean_d) if clean_d else 3000.0
+                except ValueError:
+                    num_depth = 3000.0
+                
+                wd_val = doc.get("water_depth_m")
+                if wd_val is None:
+                    loc_low = (doc.get("location") or "").lower()
+                    if any(k in loc_low for k in ["assam", "baghjan", "moran", "lakwa", "barmer", "cairn", "rajasthan"]):
+                        wd_val = 0.0
+                    elif any(k in loc_low for k in ["mumbai", "offshore", "kg", "north sea"]):
+                        wd_val = 112.0 if "mumbai" in loc_low else 85.0
+
+                register_or_update_well({
+                    "well_id": w_id,
+                    "name": f"Well {w_id}",
+                    "field": doc.get("location") or "Assam / Offshore Basin",
+                    "operator": doc.get("operator") or "Oil and Natural Gas Corporation Ltd.",
+                    "status": "COMPLETED",
+                    "current_md": num_depth,
+                    "tvd": round(num_depth * 0.88, 2),
+                    "water_depth_m": wd_val,
+                    "latitude": doc.get("latitude"),
+                    "longitude": doc.get("longitude"),
+                    "last_timestamp": doc.get("uploadedAt") or doc.get("date"),
+                    "source": "Document OCR"
+                })
             return doc
     return None
 

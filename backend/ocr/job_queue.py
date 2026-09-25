@@ -111,14 +111,18 @@ class BatchJobQueue:
         doc_type: str = "ddr",
         job: Optional[IngestionJob] = None
     ) -> Optional[Dict[str, Any]]:
-        # 1. Deduplication check: Reuse existing ID and slNo if this file was already ingested
+        # 1. Deduplication check: If this file was already ingested, return existing record immediately
         existing = get_existing_document(file_name)
         if existing:
-            doc_id = existing["id"]
-            assigned_sl = existing.get("slNo")
-        else:
-            doc_id = f"doc_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}"
-            assigned_sl = None
+            logger.info(f"File '{file_name}' already parsed (id: {existing.get('id')}). Returning existing record.")
+            existing["_already_exists"] = True
+            existing["message"] = f"File '{file_name}' has already been added and parsed."
+            if job:
+                job.documents_completed.append(existing)
+            return existing
+
+        doc_id = f"doc_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}"
+        assigned_sl = None
 
         doc_dir = UPLOADS_DIR / doc_id
         doc_dir.mkdir(parents=True, exist_ok=True)
@@ -301,10 +305,17 @@ class BatchJobQueue:
         file_size_mb = f"{len(file_bytes) / (1024 * 1024):.2f} MB"
 
         well_id = (
-            first_page_fields.get("wellId")
+            first_page_fields.get("well_id")
+            or first_page_fields.get("wellId")
             or first_page_fields.get("well_name")
+            or first_page_fields.get("wellName")
             or SchemaParser._extract_well_from_filename(file_name)
             or "Unknown Well"
+        )
+        well_name = (
+            first_page_fields.get("well_name")
+            or first_page_fields.get("wellName")
+            or well_id
         )
         location = first_page_fields.get("location") or "Offshore Basin"
         depth = first_page_fields.get("depth") or first_page_fields.get("depth_md") or "0 m"
@@ -324,6 +335,9 @@ class BatchJobQueue:
         return {
             "id": doc_id,
             "wellId": well_id,
+            "well_id": well_id,
+            "well_name": well_name,
+            "wellName": well_name,
             "location": location,
             "depth": depth,
             "uploadedAt": time.strftime("%b %d, %Y %I:%M %p"),

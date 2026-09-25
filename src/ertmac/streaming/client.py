@@ -41,6 +41,12 @@ class SensorStreamClient:
         import joblib
         import os
         import numpy as np
+        import warnings
+        try:
+            from sklearn.exceptions import InconsistentVersionWarning
+            warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+        except Exception:
+            pass
         from ertmac.ml.models import BaseModel
         
         class IsoForestWrapper(BaseModel):

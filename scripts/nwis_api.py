@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Optional, Dict, Any, List
 import pandas as pd
 import numpy as np
 import logging
@@ -22,11 +23,18 @@ EVENT_COLUMNS = [
 
 
 class NWISHistoricalAPI:
+    _CACHED_EVENTS: Optional[pd.DataFrame] = None
+    _SUPABASE_CHECKED: bool = False
+
     def __init__(self, verified_events_path=None):
         """
         Loads verified historical DDR events.
-        Priority: Supabase historical_ddr_events table → CSV file fallback (development only).
+        Priority: Cached DF → Supabase historical_ddr_events / timeline_events → CSV fallback.
         """
+        if NWISHistoricalAPI._CACHED_EVENTS is not None:
+            self.df_events = NWISHistoricalAPI._CACHED_EVENTS.copy()
+            return
+
         is_prod = os.getenv("ENVIRONMENT", "").lower() == "production"
 
         self.df_events = self._load_from_supabase()
@@ -36,12 +44,19 @@ class NWISHistoricalAPI:
             if verified_events_path:
                 csv_path = Path(verified_events_path)
                 if csv_path.exists():
-                    logger.info(f"Loading events from CSV fallback (development only): {csv_path}")
+                    logger.info(f"Loading events from CSV fallback: {csv_path}")
                     self.df_events = pd.read_csv(verified_events_path)
                 else:
                     self.df_events = pd.DataFrame(columns=EVENT_COLUMNS)
             else:
-                self.df_events = pd.DataFrame(columns=EVENT_COLUMNS)
+                # Standard verified events path
+                repo_root = Path(__file__).resolve().parent.parent
+                std_csv = repo_root / "reports" / "tables" / "verified_event_episodes_v2.csv"
+                if std_csv.exists():
+                    logger.info(f"Loading verified events from repository CSV: {std_csv}")
+                    self.df_events = pd.read_csv(std_csv)
+                else:
+                    self.df_events = pd.DataFrame(columns=EVENT_COLUMNS)
         elif self.df_events is None:
             self.df_events = pd.DataFrame(columns=EVENT_COLUMNS)
 
@@ -54,9 +69,16 @@ class NWISHistoricalAPI:
         if len(self.df_events) > 0 and 'onset_md' in self.df_events.columns:
             self.df_events = self.df_events[self.df_events['onset_md'].notnull()].copy()
 
-    @staticmethod
-    def _load_from_supabase():
-        """Attempt to load all historical DDR events from Supabase."""
+        # Cache at class level
+        NWISHistoricalAPI._CACHED_EVENTS = self.df_events.copy()
+
+    @classmethod
+    def _load_from_supabase(cls):
+        """Attempt to load historical DDR events from Supabase once."""
+        if cls._SUPABASE_CHECKED:
+            return None
+        cls._SUPABASE_CHECKED = True
+
         try:
             import sys
             from pathlib import Path
@@ -70,21 +92,29 @@ class NWISHistoricalAPI:
             if not db:
                 return None
 
-            res = db.table("historical_ddr_events").select("*").execute()
-            if not res.data or len(res.data) == 0:
-                logger.info("No historical_ddr_events found in Supabase (table may be empty).")
+            # Try historical_ddr_events first, then timeline_events
+            res = None
+            try:
+                res = db.table("historical_ddr_events").select("*").execute()
+            except Exception:
+                try:
+                    res = db.table("timeline_events").select("*").execute()
+                except Exception:
+                    res = None
+
+            if not res or not res.data or len(res.data) == 0:
+                logger.info("Historical events table not populated in Supabase (using verified CSV dataset).")
                 return None
 
             rows = res.data
-            # Map DB column names to the DataFrame schema expected by existing code
             mapped_rows = []
             for r in rows:
                 mapped_rows.append({
                     "event_episode_id": r.get("id", ""),
                     "event_type": r.get("event_type", "Unknown"),
                     "event_domain": r.get("event_domain", "DRILLING_OPERATIONS"),
-                    "well_id": r.get("wellbore_id", ""),
-                    "wellbore_id": r.get("wellbore_id", ""),
+                    "well_id": r.get("wellbore_id", "") or r.get("well_id", ""),
+                    "wellbore_id": r.get("wellbore_id", "") or r.get("well_id", ""),
                     "onset_timestamp": r.get("onset_timestamp"),
                     "onset_md": r.get("onset_md"),
                     "onset_tvd": r.get("onset_tvd"),
@@ -101,7 +131,7 @@ class NWISHistoricalAPI:
             return df
 
         except Exception as e:
-            logger.warning(f"Failed to load events from Supabase (will use CSV fallback): {e}")
+            logger.info(f"Supabase historical events unavailable (will use verified CSV fallback): {e}")
             return None
         
     def get_intelligence_by_depth(self, active_well_id: str, current_md: float, radius: float = 100.0, event_type: str = None, organization_id: str = None, **kwargs):

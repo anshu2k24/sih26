@@ -18,12 +18,14 @@ import {
   RefreshCw,
   ShieldCheck,
   Zap,
+  MapPin,
 } from 'lucide-react';
 import {
   fetchDocumentRecords,
   exportMlTrainingDataset,
   type DocumentRecord,
 } from '../services/ocrApi';
+import { useActiveWell } from '../context/ActiveWellContext';
 import { AddReportModal } from '../components/documents/AddReportModal';
 import { SortFilterModal, type SortConfig, type FilterConfig } from '../components/documents/SortFilterModal';
 import { DocumentViewerModal } from '../components/documents/DocumentViewerModal';
@@ -32,6 +34,7 @@ import '../styles/ocr-components.css';
 const ITEMS_PER_PAGE = 25;
 
 export const DocumentsPage: React.FC = () => {
+  const { refreshWells } = useActiveWell();
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -89,6 +92,7 @@ export const DocumentsPage: React.FC = () => {
       newDoc,
       ...prev.filter((d) => d.id !== newDoc.id && d.fileName !== newDoc.fileName),
     ]);
+    refreshWells();
   };
 
   const handleBulkDocumentsAdded = (newDocs: DocumentRecord[]) => {
@@ -101,11 +105,13 @@ export const DocumentsPage: React.FC = () => {
       );
       return [...newDocs, ...filtered];
     });
+    refreshWells();
   };
 
   const handleRecordUpdated = (updatedDoc: DocumentRecord) => {
     setDocuments((prev) => prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d)));
     setSelectedDocument(updatedDoc);
+    refreshWells();
   };
 
   const handleOpenViewer = (doc: DocumentRecord) => {
@@ -253,11 +259,23 @@ export const DocumentsPage: React.FC = () => {
     return firstLine.slice(0, 26) || 'Offshore Basin';
   };
 
-  const formatWellId = (wellId?: string) => {
-    if (!wellId || wellId === 'N/A') return 'UNKNOWN';
-    const clean = wellId.replace(/^[_:,\s\-]+/, '').replace(/[_]+$/, '').trim();
+  const formatWellId = (wellId?: string, doc?: DocumentRecord) => {
+    let candidate = wellId;
+    if (!candidate || candidate === 'N/A' || candidate.toLowerCase() === 'unknown' || candidate.toLowerCase() === 'unknown well') {
+      candidate =
+        (doc as any)?.well_name ||
+        (doc as any)?.wellName ||
+        doc?.ocrData?.parsed_fields?.well_name ||
+        doc?.ocrData?.parsed_fields?.well_id ||
+        '';
+      if (!candidate && doc?.fileName) {
+        candidate = doc.fileName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ').toUpperCase();
+      }
+    }
+    if (!candidate || candidate === 'N/A') return 'UNKNOWN';
+    const clean = candidate.replace(/^[_:,\s\-]+/, '').replace(/[_]+$/, '').trim();
     const firstLine = clean.split('\n')[0].trim();
-    return firstLine.slice(0, 20) || 'UNKNOWN';
+    return firstLine.slice(0, 24) || 'UNKNOWN';
   };
 
   const formatStatus = (st?: string) => {
@@ -450,8 +468,8 @@ export const DocumentsPage: React.FC = () => {
                 <tr key={doc.id || idx}>
                   <td className="font-mono text-zinc-500">#{doc.slNo || startIndex + idx}</td>
                   <td>
-                    <span className="font-bold text-[#0f2a4a] block truncate" title={formatWellId(doc.wellId)}>
-                      {formatWellId(doc.wellId)}
+                    <span className="font-bold text-[#0f2a4a] block truncate" title={formatWellId(doc.wellId, doc)}>
+                      {formatWellId(doc.wellId, doc)}
                     </span>
                   </td>
                   <td>{getFileTypeBadge(doc.fileType)}</td>
@@ -469,8 +487,14 @@ export const DocumentsPage: React.FC = () => {
                   <td className="font-bold text-blue-600 font-mono truncate">
                     {formatDepth(doc.depth)}
                   </td>
-                  <td className="text-zinc-600 truncate" title={formatLocation(doc.location)}>
-                    {formatLocation(doc.location)}
+                  <td className="text-zinc-600" title={formatLocation(doc.location)}>
+                    <div className="font-medium text-zinc-800 truncate">{formatLocation(doc.location)}</div>
+                    {doc.latitude !== undefined && doc.latitude !== null && doc.longitude !== undefined && doc.longitude !== null ? (
+                      <div className="text-[10px] font-mono text-blue-700 flex items-center gap-1 mt-0.5 whitespace-nowrap">
+                        <MapPin size={10} className="shrink-0 text-blue-500" />
+                        <span>{doc.latitude.toFixed(4)}°N, {doc.longitude.toFixed(4)}°E</span>
+                      </div>
+                    ) : null}
                   </td>
                   <td>{getStatusBadge(formatStatus(doc.status))}</td>
                   <td className="text-zinc-600">

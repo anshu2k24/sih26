@@ -96,7 +96,11 @@ class PageSplitter:
                         except Exception:
                             native_text = ""
 
-                        clean_text = native_text.strip()
+                        from backend.ocr.schema_parser import SchemaParser
+                        try:
+                            clean_text = SchemaParser.clean_document_text(native_text).strip()
+                        except Exception:
+                            clean_text = native_text.strip()
                         is_digital = len(clean_text) >= 30
 
                         # Tier 1 Digital Fast Path: if born-digital, render at lightweight scale (1.0)

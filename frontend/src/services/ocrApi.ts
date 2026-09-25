@@ -5,6 +5,9 @@ export interface DocumentRecord {
   id: string;
   slNo?: number;
   wellId?: string;
+  well_id?: string;
+  well_name?: string;
+  wellName?: string;
   location?: string;
   uploadedAt?: string;
   status?: string;
@@ -18,6 +21,11 @@ export interface DocumentRecord {
   fileUrl?: string;
   pageImages?: string[];
   confidence?: number;
+  latitude?: number;
+  longitude?: number;
+  water_depth_m?: number;
+  water_depth?: number;
+  operator?: string;
   ocrData?: {
     rawText?: string;
     totalWords?: number;
@@ -120,6 +128,17 @@ export const updateDocumentRecord = async (id: string, updatedFields: Record<str
 export const deleteDocumentRecord = async (id: string): Promise<boolean> => {
   const resp = await fetch(`${BACKEND_URL}/api/documents/${id}`, { method: 'DELETE' });
   return resp.ok;
+};
+
+export const rerunDocumentOcr = async (id: string): Promise<DocumentRecord> => {
+  const resp = await fetch(`${BACKEND_URL}/api/documents/${id}/rerun-ocr`, {
+    method: 'POST',
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.detail || `Re-run OCR failed: ${resp.status}`);
+  }
+  return await resp.json();
 };
 
 export interface RagResponse {

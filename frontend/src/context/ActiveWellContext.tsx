@@ -9,6 +9,7 @@ interface ActiveWellContextType {
   wells: WellItem[];
   selectedWell: string;
   setSelectedWell: (wellId: string) => void;
+  refreshWells: () => Promise<void>;
   status: StreamConnectionStatus;
   isStreaming: boolean;
   speed: number;
@@ -37,15 +38,21 @@ export const ActiveWellProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     _setSelectedWell(wellId);
   };
 
-  useEffect(() => {
-    fetchWells().then((data) => {
-      // Store EVERY well returned by the backend — no slicing, no filtering.
-      console.log(`[ActiveWellContext] Total wells received: ${data.length}`);
+  const refreshWells = async () => {
+    try {
+      const data = await fetchWells();
+      console.log(`[ActiveWellContext] Refreshed wells: ${data.length}`);
       setWells(data);
       if (data.length > 0 && !data.some((w) => w.well_id === selectedWell)) {
         setSelectedWell(data[0].well_id);
       }
-    });
+    } catch (e) {
+      console.error("[ActiveWellContext] Failed to refresh wells:", e);
+    }
+  };
+
+  useEffect(() => {
+    refreshWells();
   }, []);
 
   const streamState = useSensorStream(selectedWell);
@@ -56,6 +63,7 @@ export const ActiveWellProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         wells,
         selectedWell,
         setSelectedWell,
+        refreshWells,
         ...streamState,
       }}
     >

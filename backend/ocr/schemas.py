@@ -7,10 +7,15 @@ DDR_SCHEMA = {
     "document_type": "ddr",
     "name": "Daily Drilling Report",
     "fields": {
+        "well_id": {
+            "type": "string",
+            "description": "Well identifier or ID number (e.g., 15/9-F-7, BH-302, W-402-A)",
+            "aliases": ["well id", "well identifier", "well no", "well #", "well code", "uwi", "api number"]
+        },
         "well_name": {
             "type": "string",
-            "description": "Well identifier or well name (e.g., W-402-A, Well KG-D98)",
-            "aliases": ["well_id", "well identifier", "rig name"]
+            "description": "Well name or well designation (e.g., Moran South B-24, Dibrugarh-North A-17)",
+            "aliases": ["well name", "name of well", "field well", "well", "rig name"]
         },
         "report_date": {
             "type": "string",
@@ -26,6 +31,11 @@ DDR_SCHEMA = {
             "type": "string",
             "description": "True Vertical Depth with units (e.g., 3100 m, 10170 ft)",
             "aliases": ["true vertical depth", "tvd"]
+        },
+        "water_depth": {
+            "type": "string",
+            "description": "Water depth in meters or feet (e.g., 112.00 m, 85 m, 340 ft)",
+            "aliases": ["water depth", "wd", "sea depth", "seabed depth", "depth to seabed", "bathymetry", "water depth (m)", "air gap", "mudline"]
         },
         "mud_weight": {
             "type": "string",
@@ -66,6 +76,16 @@ DDR_SCHEMA = {
             "type": "string",
             "description": "Offshore block, basin, or field name (e.g. Krishna-Godavari Basin)",
             "aliases": ["basin", "field", "area", "rig location"]
+        },
+        "latitude": {
+            "type": "string",
+            "description": "Surface latitude coordinate in decimal degrees or DMS (e.g. 27.4728 N, 27°28'22.4\" N)",
+            "aliases": ["lat", "surface latitude", "northing", "latitude coordinate", "lat deg"]
+        },
+        "longitude": {
+            "type": "string",
+            "description": "Surface longitude coordinate in decimal degrees or DMS (e.g. 94.9120 E, 94°54'43.2\" E)",
+            "aliases": ["lon", "long", "surface longitude", "easting", "longitude coordinate", "long deg"]
         },
         "status": {
             "type": "string",

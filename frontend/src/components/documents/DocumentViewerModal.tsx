@@ -21,8 +21,10 @@ import {
   AlertCircle,
   Copy,
   Check,
+  MapPin,
 } from 'lucide-react';
-import { updateDocumentRecord, type DocumentRecord } from '../../services/ocrApi';
+import { updateDocumentRecord, rerunDocumentOcr, type DocumentRecord } from '../../services/ocrApi';
+import { useActiveWell } from '../../context/ActiveWellContext';
 
 interface DocumentViewerModalProps {
   isOpen: boolean;
@@ -39,6 +41,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 }) => {
   if (!isOpen || !document) return null;
 
+  const { refreshWells } = useActiveWell();
   const [zoomLevel, setZoomLevel] = useState(100);
   const [currentPage, setCurrentPage] = useState(1);
   const [rotation, setRotation] = useState(0);
@@ -47,28 +50,67 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [copiedText, setCopiedText] = useState(false);
+  const [isRerunning, setIsRerunning] = useState(false);
+  const [rerunSuccess, setRerunSuccess] = useState<string | null>(null);
+  const [rerunError, setRerunError] = useState<string | null>(null);
 
   // Editable fields for verification and detail edit
+  const initialWellId =
+    document.wellId ||
+    (document as any).well_name ||
+    (document as any).wellName ||
+    document.ocrData?.parsed_fields?.well_name ||
+    document.ocrData?.parsed_fields?.well_id ||
+    '';
+
   const [formData, setFormData] = useState({
-    wellId: document.wellId || '',
+    wellId: initialWellId,
     date: document.date || '',
     depth: document.depth || '',
     status: document.status || 'Approved',
     remarks: document.remarks || '',
     solution: document.solution || '',
     location: document.location || '',
+    latitude: document.latitude !== undefined && document.latitude !== null ? String(document.latitude) : '',
+    longitude: document.longitude !== undefined && document.longitude !== null ? String(document.longitude) : '',
+    waterDepth: document.water_depth_m !== undefined && document.water_depth_m !== null
+      ? String(document.water_depth_m)
+      : (document.water_depth !== undefined && document.water_depth !== null
+        ? String(document.water_depth)
+        : (document.ocrData?.parsed_fields?.water_depth !== undefined
+          ? String(document.ocrData.parsed_fields.water_depth)
+          : '')),
+    operator: document.operator || document.ocrData?.parsed_fields?.operator || '',
   });
 
   useEffect(() => {
     if (document) {
+      const activeWellId =
+        document.wellId ||
+        (document as any).well_name ||
+        (document as any).wellName ||
+        document.ocrData?.parsed_fields?.well_name ||
+        document.ocrData?.parsed_fields?.well_id ||
+        '';
+
       setFormData({
-        wellId: document.wellId || '',
+        wellId: activeWellId,
         date: document.date || '',
         depth: document.depth || '',
         status: document.status || 'Approved',
         remarks: document.remarks || '',
         solution: document.solution || '',
         location: document.location || '',
+        latitude: document.latitude !== undefined && document.latitude !== null ? String(document.latitude) : '',
+        longitude: document.longitude !== undefined && document.longitude !== null ? String(document.longitude) : '',
+        waterDepth: document.water_depth_m !== undefined && document.water_depth_m !== null
+          ? String(document.water_depth_m)
+          : (document.water_depth !== undefined && document.water_depth !== null
+            ? String(document.water_depth)
+            : (document.ocrData?.parsed_fields?.water_depth !== undefined
+              ? String(document.ocrData.parsed_fields.water_depth)
+              : '')),
+        operator: document.operator || document.ocrData?.parsed_fields?.operator || '',
       });
       setCurrentPage(1);
       setRotation(0);
@@ -102,7 +144,37 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const handleSaveChanges = async (verifiedStatus?: string) => {
     setIsSaving(true);
     try {
-      const payload = { ...formData };
+      const payload: any = { ...formData };
+      delete payload.waterDepth;
+      if (!payload.wellId || payload.wellId === 'N/A' || payload.wellId.toLowerCase() === 'unknown' || payload.wellId.toLowerCase() === 'unknown well') {
+        payload.wellId =
+          (document as any).well_name ||
+          (document as any).wellName ||
+          document.ocrData?.parsed_fields?.well_name ||
+          document.ocrData?.parsed_fields?.well_id ||
+          payload.wellId;
+      }
+      if (formData.latitude !== '') {
+        const parsed = parseFloat(formData.latitude);
+        payload.latitude = !isNaN(parsed) ? parsed : null;
+      } else {
+        payload.latitude = null;
+      }
+      if (formData.longitude !== '') {
+        const parsed = parseFloat(formData.longitude);
+        payload.longitude = !isNaN(parsed) ? parsed : null;
+      } else {
+        payload.longitude = null;
+      }
+      if (formData.waterDepth !== '') {
+        const parsedWd = parseFloat(formData.waterDepth);
+        payload.water_depth_m = !isNaN(parsedWd) ? parsedWd : null;
+      } else {
+        payload.water_depth_m = null;
+      }
+      if (formData.operator) {
+        payload.operator = formData.operator;
+      }
       if (verifiedStatus) {
         payload.status = verifiedStatus;
         setFormData((prev) => ({ ...prev, status: verifiedStatus }));
@@ -111,12 +183,68 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
       if (onRecordUpdated && updated) {
         onRecordUpdated(updated);
       }
+      await refreshWells();
       setSaveSuccess(verifiedStatus ? 'Document verified & approved!' : 'Changes saved successfully!');
       setTimeout(() => setSaveSuccess(null), 2500);
     } catch (err) {
       console.error('Failed to update record:', err);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleRerunOcr = async () => {
+    if (!document || isRerunning) return;
+    setIsRerunning(true);
+    setRerunError(null);
+    setRerunSuccess(null);
+    try {
+      const updated = await rerunDocumentOcr(document.id);
+      if (updated) {
+        const rerunWellId =
+          updated.wellId ||
+          (updated as any).well_name ||
+          (updated as any).wellName ||
+          updated.ocrData?.parsed_fields?.well_name ||
+          updated.ocrData?.parsed_fields?.well_id ||
+          '';
+
+        const updatedWd =
+          (updated as any).water_depth_m !== undefined && (updated as any).water_depth_m !== null
+            ? String((updated as any).water_depth_m)
+            : (updated as any).water_depth !== undefined && (updated as any).water_depth !== null
+              ? String((updated as any).water_depth)
+              : updated.ocrData?.parsed_fields?.water_depth !== undefined
+                ? String(updated.ocrData.parsed_fields.water_depth)
+                : '';
+        const updatedOperator = (updated as any).operator || updated.ocrData?.parsed_fields?.operator || '';
+
+        setFormData({
+          wellId: rerunWellId,
+          date: updated.date || '',
+          depth: updated.depth || '',
+          status: updated.status || 'Approved',
+          remarks: updated.remarks || '',
+          solution: updated.solution || '',
+          location: updated.location || '',
+          latitude: updated.latitude !== undefined && updated.latitude !== null ? String(updated.latitude) : '',
+          longitude: updated.longitude !== undefined && updated.longitude !== null ? String(updated.longitude) : '',
+          waterDepth: updatedWd,
+          operator: updatedOperator,
+        });
+        if (onRecordUpdated) {
+          onRecordUpdated(updated);
+        }
+        await refreshWells();
+        setRerunSuccess('OCR re-run completed! Details & RAG chunks refreshed.');
+        setTimeout(() => setRerunSuccess(null), 3500);
+      }
+    } catch (err: any) {
+      console.error('Failed to re-run OCR:', err);
+      setRerunError(err.message || 'Failed to re-run OCR');
+      setTimeout(() => setRerunError(null), 4000);
+    } finally {
+      setIsRerunning(false);
     }
   };
 
@@ -131,6 +259,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         depth: formData.depth,
         status: formData.status,
         date: formData.date,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
         remarks: formData.remarks,
         solution: formData.solution,
       },
@@ -185,6 +315,22 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           </div>
 
           <div className="header-actions-group">
+            <button
+              type="button"
+              className="btn-download-raw"
+              onClick={handleRerunOcr}
+              disabled={isRerunning}
+              title="Re-run dual-engine OCR to update extracted details and RAG index without modifying existing files or images"
+              style={{
+                color: isRerunning ? '#94a3b8' : '#2563eb',
+                borderColor: isRerunning ? '#cbd5e1' : '#bfdbfe',
+                background: isRerunning ? '#f8fafc' : '#eff6ff',
+                cursor: isRerunning ? 'wait' : 'pointer',
+              }}
+            >
+              <RotateCw size={13} className={isRerunning ? 'animate-spin' : ''} />
+              <span>{isRerunning ? 'Re-running OCR...' : 'Re-run OCR'}</span>
+            </button>
             {originalFileUrl && (
               <a
                 href={originalFileUrl}
@@ -395,6 +541,20 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   </div>
                 )}
 
+                {rerunSuccess && (
+                  <div className="save-success-alert flex items-center gap-2 p-2 bg-blue-50 border border-blue-200 text-blue-700 rounded text-xs font-semibold">
+                    <CheckCircle2 size={14} />
+                    <span>{rerunSuccess}</span>
+                  </div>
+                )}
+
+                {rerunError && (
+                  <div className="save-success-alert flex items-center gap-2 p-2 bg-red-50 border border-red-200 text-red-700 rounded text-xs font-semibold">
+                    <AlertCircle size={14} />
+                    <span>{rerunError}</span>
+                  </div>
+                )}
+
                 <div className="form-grid-two-col">
                   <div className="field-group">
                     <label className="field-label">Well-ID Identifier</label>
@@ -447,6 +607,56 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                       className="field-input"
                       value={formData.location}
                       onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="field-group">
+                    <label className="field-label flex items-center gap-1">
+                      <MapPin size={11} className="text-blue-500" />
+                      <span>Surface Latitude (°N)</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="field-input font-mono"
+                      placeholder="e.g. 27.4850"
+                      value={formData.latitude}
+                      onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="field-group">
+                    <label className="field-label flex items-center gap-1">
+                      <MapPin size={11} className="text-blue-500" />
+                      <span>Surface Longitude (°E)</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="field-input font-mono"
+                      placeholder="e.g. 94.9200"
+                      value={formData.longitude}
+                      onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="field-group">
+                    <label className="field-label">Water Depth (m)</label>
+                    <input
+                      type="text"
+                      className="field-input font-mono"
+                      placeholder="e.g. 112.00 (or 0 for Onshore)"
+                      value={formData.waterDepth}
+                      onChange={(e) => setFormData({ ...formData, waterDepth: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="field-group">
+                    <label className="field-label">Operator / Drilling Co.</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      placeholder="e.g. Oil and Natural Gas Corporation Ltd."
+                      value={formData.operator}
+                      onChange={(e) => setFormData({ ...formData, operator: e.target.value })}
                     />
                   </div>
 

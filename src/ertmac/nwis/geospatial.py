@@ -104,8 +104,27 @@ class GeospatialIntelligence:
             return True
 
         except Exception as e:
-            logger.warning(f"Failed to load coordinates from Supabase (will use JSON fallback): {e}")
+            logger.info(f"Supabase coordinates load info: {e}")
             return False
+
+    def register_well(self, well_id: str, meta: Dict[str, Any]) -> None:
+        """Dynamically registers new well coordinates so nearby wells can be observed."""
+        if not well_id or well_id.lower() in ["unknown-well", "unknown well", "n/a"]:
+            return
+        self.coords[well_id] = {
+            "well_id": well_id,
+            "name": meta.get("name", f"Well {well_id}"),
+            "field": meta.get("field", "Volve"),
+            "operator": meta.get("operator", "Equinor"),
+            "status": meta.get("status", "ACTIVE"),
+            "latitude": meta.get("latitude"),
+            "longitude": meta.get("longitude"),
+            "water_depth_m": meta.get("water_depth_m", 84.0),
+            "slot_name": meta.get("slot_name", "N/A"),
+            "organization_id": meta.get("organization_id", "00000000-0000-0000-0000-000000000001"),
+        }
+        self.coordinates_available = True
+        logger.info(f"Dynamically registered well '{well_id}' in Geospatial engine (lat={meta.get('latitude')}, lon={meta.get('longitude')}).")
 
     def find_nearby_wells(self, active_well_id: str, organization_id: Optional[str] = None, radius_km: float = 5.0) -> List[Dict[str, Any]]:
         if not self.coordinates_available or active_well_id not in self.coords:

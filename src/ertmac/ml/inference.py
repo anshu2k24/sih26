@@ -44,6 +44,12 @@ def load_production_model(model_path: str):
         raise ModelSafetyError("INVALID MODEL: ertmac_production_v1.joblib is quarantined due to synthetic contamination.")
     if 'synthetic' in model_path.lower():
         raise ModelSafetyError("INVALID MODEL: Synthetic models cannot be used in production.")
+    import warnings
+    try:
+        from sklearn.exceptions import InconsistentVersionWarning
+        warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+    except Exception:
+        pass
     return joblib.load(model_path)
 
 class DataQualityGate:
