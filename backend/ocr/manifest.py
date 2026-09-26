@@ -100,11 +100,11 @@ class PageManifest:
         self,
         page_id: str,
         status: str,
-        engine_used: str = None,
+        engine_used: Optional[str] = None,
         confidence: float = 0.0,
         duration_ms: float = 0.0,
-        error_message: str = None,
-        extracted_data: Dict[str, Any] = None
+        error_message: Optional[str] = None,
+        extracted_data: Optional[Dict[str, Any]] = None
     ):
         now = time.time()
         data_json = json.dumps(extracted_data) if extracted_data else None

@@ -88,8 +88,9 @@ class ApplicationStateManager:
             return
         w_clean = well_id.strip()
         if not hasattr(self, "available_wells") or self.available_wells is None:
-            self.available_wells = set()
-        self.available_wells.add(w_clean)
+            self.available_wells = []
+        if w_clean not in self.available_wells:
+            self.available_wells.append(w_clean)
         if meta:
             if not self.coords_metadata:
                 self.coords_metadata = {}

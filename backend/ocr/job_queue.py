@@ -231,7 +231,7 @@ class BatchJobQueue:
                     engine_used=res["engine_used"],
                     confidence=res["confidence"],
                     duration_ms=res["duration_ms"],
-                    error_message=res.get("error"),
+                    error_message=str(res["error"]) if res.get("error") is not None else None,
                     extracted_data=res
                 )
                 parsed_pages.append(res)
@@ -316,8 +316,8 @@ class BatchJobQueue:
         file_name: str,
         file_bytes: bytes,
         parsed_pages: List[Dict[str, Any]],
-        page_image_urls: List[str] = None,
-        file_url: str = None
+        page_image_urls: Optional[List[str]] = None,
+        file_url: Optional[str] = None
     ) -> Dict[str, Any]:
         """Merges extracted page telemetry into a unified document entity."""
         first_page_fields = parsed_pages[0]["structured_fields"] if parsed_pages else {}

@@ -261,7 +261,7 @@ class AlertEngine:
                     if resp and hasattr(resp, '__iter__'):
                         for u in resp:
                             if hasattr(u, 'email') and u.email:
-                                user_email = str(u.email)
+                                user_email = u.email
                                 break
             except Exception:
                 pass

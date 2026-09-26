@@ -12,9 +12,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import warnings
+warnings.filterwarnings("ignore", message=r".*InconsistentVersionWarning.*")
 try:
-    from sklearn.exceptions import InconsistentVersionWarning
-    warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+    import sklearn.exceptions
+    _inconsistent_warning = getattr(sklearn.exceptions, "InconsistentVersionWarning", None)
+    if _inconsistent_warning:
+        warnings.filterwarnings("ignore", category=_inconsistent_warning)
 except Exception:
     pass
 
@@ -267,27 +270,31 @@ class BroadcastManager:
                         if st.get("latest_sensor") is not None:
                             # 1. Proximity hazard alerts (synced across Web & Mobile)
                             for hz in HISTORICAL_HAZARDS:
-                                hz_key = f"{well_id}-{hz['depth']}"
-                                if abs(current_md - hz["depth"]) <= 25.0 and hz_key not in self.triggered_hazards:
+                                hz_depth = float(hz["depth"])
+                                hz_key = f"{well_id}-{hz_depth}"
+                                if abs(current_md - hz_depth) <= 25.0 and hz_key not in self.triggered_hazards:
                                     self.triggered_hazards.add(hz_key)
                                     try:
+                                        raw_sev = hz["severity"]
+                                        sev_val = raw_sev if isinstance(raw_sev, AlertSeverity) else AlertSeverity(str(raw_sev))
                                         alert = global_alert_engine.create_alert(
                                             well_id=well_id,
-                                            title=hz["title"],
-                                            description=hz["message"],
-                                            severity=hz["severity"],
+                                            title=str(hz["title"]),
+                                            description=str(hz["message"]),
+                                            severity=sev_val,
                                             source=AlertSource.HISTORICAL_PROXIMITY,
-                                            current_md=current_md,
-                                            evidence=f"Historical offset well proximity match at {hz['depth']}m",
+                                            current_md=float(current_md),
+                                            evidence=f"Historical offset well proximity match at {hz_depth}m",
                                             organization_id="00000000-0000-0000-0000-000000000001",
                                         )
                                         logger.info(f"Hazard proximity alert triggered: {hz['title']} at MD={current_md:.1f}m")
-                                        alert_msg = {"type": "alert_created", "data": alert.to_dict()}
-                                        for q in list(queues):
-                                            try:
-                                                q.put_nowait(alert_msg)
-                                            except Exception:
-                                                pass
+                                        if alert is not None:
+                                            alert_msg = {"type": "alert_created", "data": alert.to_dict()}
+                                            for q in list(queues):
+                                                try:
+                                                    q.put_nowait(alert_msg)
+                                                except Exception:
+                                                    pass
                                     except Exception as ex:
                                         logger.error(f"Error creating hazard proximity alert: {ex}")
 
@@ -343,9 +350,15 @@ class BroadcastManager:
 
 broadcaster = BroadcastManager()
 
-@app.on_event("startup")
-async def on_startup():
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     await broadcaster.start()
+    yield
+    broadcaster.running = False
+
+app.router.lifespan_context = lifespan
 
 
 def validate_well_id(well_id: str, state_mgr: ApplicationStateManager = Depends(get_app_state)):
@@ -997,7 +1010,13 @@ async def trigger_test_alert_endpoint(
         evidence="Manual test trigger via API",
         organization_id="00000000-0000-0000-0000-000000000001",
     )
-    alert_dict = alert.to_dict()
+    alert_dict = alert.to_dict() if alert is not None else {
+        "well_id": well_id,
+        "title": title,
+        "description": message,
+        "severity": sev_enum.value,
+        "current_md": current_md
+    }
     # Broadcast to all connected WebSocket clients on this well
     queues = broadcaster.queues.get(well_id, [])
     for q in list(queues):
