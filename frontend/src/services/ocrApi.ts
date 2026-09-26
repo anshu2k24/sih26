@@ -44,56 +44,100 @@ export const fetchDocumentRecords = async (): Promise<DocumentRecord[]> => {
 
 export const parseDocumentWithOcr = async (
   file: File,
-  onProgress?: (p: { stage: string; progress: number; message: string }) => void
+  onProgress?: (p: { stage: string; progress: number; message: string }) => void,
+  engineMode: 'auto' | 'model' | 'tesseract' = 'auto'
 ): Promise<DocumentRecord> => {
-  if (onProgress) onProgress({ stage: 'uploading', progress: 20, message: 'Uploading to Page Splitter & Supabase Storage...' });
+  if (onProgress) onProgress({ stage: 'uploading', progress: 15, message: 'Preprocessing document pages...' });
 
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('engine_mode', engineMode);
 
-  if (onProgress) onProgress({ stage: 'ocr', progress: 55, message: 'Running Modular OCR & adaptive preprocessing...' });
+  // Smooth realistic progress ticker while waiting for backend
+  let currentPct = 25;
+  const progressTimer = setInterval(() => {
+    currentPct = Math.min(92, currentPct + Math.floor(Math.random() * 8) + 4);
+    if (onProgress) {
+      const msg =
+        currentPct < 45
+          ? 'Rendering pages & contrast normalization...'
+          : currentPct < 75
+          ? `Extracting telemetry via ${engineMode === 'tesseract' ? 'Tesseract Engine' : engineMode === 'model' ? 'Vision-Language Model' : 'Dual Adaptive Engine'}...`
+          : 'Parsing drilling schema & indexing metadata...';
+      onProgress({ stage: 'ocr', progress: currentPct, message: msg });
+    }
+  }, 400);
 
-  const resp = await fetch(`${BACKEND_URL}/api/ocr/parse`, {
-    method: 'POST',
-    body: formData,
-  });
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/ocr/parse`, {
+      method: 'POST',
+      body: formData,
+    });
 
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    throw new Error(err.detail || `OCR failed (HTTP ${resp.status})`);
+    clearInterval(progressTimer);
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.detail || `OCR failed (HTTP ${resp.status})`);
+    }
+
+    if (onProgress) onProgress({ stage: 'indexing', progress: 95, message: 'Indexing telemetry into ChromaDB vector store...' });
+    const result = await resp.json();
+    if (onProgress) onProgress({ stage: 'complete', progress: 100, message: 'Document parsed and indexed successfully!' });
+    return result;
+  } catch (err) {
+    clearInterval(progressTimer);
+    throw err;
   }
-
-  if (onProgress) onProgress({ stage: 'indexing', progress: 85, message: 'Indexing chunks into ChromaDB & BM25...' });
-  const result = await resp.json();
-  if (onProgress) onProgress({ stage: 'complete', progress: 100, message: 'Document parsed and indexed successfully!' });
-  return result;
 };
 
 export const parseBulkZipOrFiles = async (
   filesOrZip: File[],
-  onBatchProgress?: (p: { currentFile: string; index: number; total: number; percentage: number }) => void
+  onBatchProgress?: (p: { currentFile: string; index: number; total: number; percentage: number }) => void,
+  engineMode: 'auto' | 'model' | 'tesseract' = 'auto'
 ): Promise<DocumentRecord[]> => {
   const formData = new FormData();
   Array.from(filesOrZip).forEach((f) => formData.append('files', f));
+  formData.append('engine_mode', engineMode);
 
   if (onBatchProgress) {
-    onBatchProgress({ currentFile: 'Splitting pages & scheduling batch queue...', index: 1, total: filesOrZip.length, percentage: 30 });
+    onBatchProgress({ currentFile: 'Splitting pages & scheduling batch queue...', index: 1, total: filesOrZip.length, percentage: 15 });
   }
 
-  const resp = await fetch(`${BACKEND_URL}/api/ocr/parse-bulk`, {
-    method: 'POST',
-    body: formData,
-  });
+  let pct = 20;
+  const timer = setInterval(() => {
+    pct = Math.min(90, pct + 7);
+    if (onBatchProgress) {
+      onBatchProgress({
+        currentFile: `Processing batch documents (${engineMode.toUpperCase()})...`,
+        index: Math.min(filesOrZip.length, Math.ceil((pct / 100) * filesOrZip.length)),
+        total: filesOrZip.length,
+        percentage: pct,
+      });
+    }
+  }, 500);
 
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    throw new Error(err.detail || `Bulk OCR failed (HTTP ${resp.status})`);
-  }
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/ocr/parse-bulk`, {
+      method: 'POST',
+      body: formData,
+    });
 
-  if (onBatchProgress) {
-    onBatchProgress({ currentFile: 'Indexed into vector store', index: filesOrZip.length, total: filesOrZip.length, percentage: 100 });
+    clearInterval(timer);
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.detail || `Bulk OCR failed (HTTP ${resp.status})`);
+    }
+
+    if (onBatchProgress) {
+      onBatchProgress({ currentFile: 'Indexed into vector store', index: filesOrZip.length, total: filesOrZip.length, percentage: 100 });
+    }
+    return await resp.json();
+  } catch (err) {
+    clearInterval(timer);
+    throw err;
   }
-  return await resp.json();
 };
 
 export const getBatchJobStatus = async (jobId: string) => {

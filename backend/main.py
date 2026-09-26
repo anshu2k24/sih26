@@ -369,13 +369,9 @@ def rerun_document_ocr(doc_id: str):
                 "solution": solution,
                 "confidence": round(avg_confidence, 3),
                 "ocrData": ocr_json,
-                "latitude": latitude,
-                "longitude": longitude,
-                "water_depth_m": water_depth_m,
-                "operator": operator_val
             }).eq("id", doc_id).execute()
         except Exception as e:
-            logger.debug(f"Supabase update: {e}")
+            logger.warning(f"Supabase update: {e}")
 
     # 5. Update RAG Vector Store & BM25 index
     try:
@@ -411,8 +407,11 @@ def rerun_document_ocr(doc_id: str):
     return updated_record
 
 @router.post("/api/ocr/parse")
-async def parse_single_document(file: UploadFile = File(...)):
-    """Uploads single document, splits into pages, pre-processes, runs dual-engine OCR, and indexes chunks."""
+async def parse_single_document(
+    file: UploadFile = File(...),
+    engine_mode: str = Form("auto")
+):
+    """Uploads single document, splits into pages, pre-processes, runs chosen OCR engine with automatic failover, and indexes chunks."""
     file_bytes = await file.read()
     file_hash = hashlib.sha256(file_bytes).hexdigest()
 
@@ -431,15 +430,19 @@ async def parse_single_document(file: UploadFile = File(...)):
     docs = job_queue.enqueue_files_sync(
         job_id=job_id,
         files_data=[(file.filename, file_bytes)],
-        doc_type="ddr"
+        doc_type="ddr",
+        engine_mode=engine_mode
     )
     if not docs:
         raise HTTPException(status_code=500, detail="Document parsing failed")
     return docs[0]
 
 @router.post("/api/ocr/parse-bulk")
-async def parse_bulk_documents(files: List[UploadFile] = File(...)):
-    """Uploads multiple files or ZIP archive, processing files concurrently in parallel with duplicate detection."""
+async def parse_bulk_documents(
+    files: List[UploadFile] = File(...),
+    engine_mode: str = Form("auto")
+):
+    """Uploads multiple files or ZIP archive, processing files concurrently with chosen OCR engine and automatic backup failover."""
     job_id = job_queue.create_job(doc_type="ddr")
     completed = []
     already_existing = []
@@ -475,9 +478,9 @@ async def parse_bulk_documents(files: List[UploadFile] = File(...)):
 
     # Parse only files that have not yet been ingested
     if to_parse:
-        for i in range(0, len(to_parse), 12):
-            chunk = to_parse[i:i + 12]
-            docs = job_queue.enqueue_files_sync(job_id=job_id, files_data=chunk, doc_type="ddr")
+        for i in range(0, len(to_parse), 32):
+            chunk = to_parse[i:i + 32]
+            docs = job_queue.enqueue_files_sync(job_id=job_id, files_data=chunk, doc_type="ddr", engine_mode=engine_mode)
             completed.extend(docs)
 
     return already_existing + completed

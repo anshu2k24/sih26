@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import logging
+import os
 import re
 import shutil
 import sqlite3
@@ -10,7 +11,8 @@ import time
 from datetime import datetime, timezone
 import xml.sax.saxutils
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+import math
+from typing import List, Dict, Any, Optional, Tuple
 
 _db_write_lock = threading.Lock()
 
@@ -28,8 +30,9 @@ logger = logging.getLogger(__name__)
 # Supabase optional client initialization
 try:
     from supabase import create_client, Client
-    if SUPABASE_URL and SUPABASE_ANON_KEY:
-        supabase_client: Optional[Client] = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+    _sb_key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or SUPABASE_ANON_KEY or "").strip()
+    if SUPABASE_URL and _sb_key:
+        supabase_client: Optional[Client] = create_client(SUPABASE_URL, _sb_key)
     else:
         supabase_client = None
 except Exception as e:
@@ -126,6 +129,83 @@ def _init_local_db():
 
 _init_local_db()
 
+DEFAULT_FALLBACK_LAT = 27.4850
+DEFAULT_FALLBACK_LON = 94.9200
+
+def resolve_coordinates(well_id: Any, location: Any, raw_lat: Any = None, raw_lon: Any = None) -> Tuple[float, float]:
+    """
+    Resolves latitude and longitude coordinates:
+    1. If raw_lat and raw_lon are valid non-zero numbers, returns them.
+    2. Otherwise checks existing records matching well_id and location/basin.
+    3. If matching well/basin found, adopts those coordinates.
+    4. Otherwise falls back to default coordinates: lat=27.4850, long=94.9200.
+    """
+    def _to_float(v: Any) -> Optional[float]:
+        if v is None:
+            return None
+        try:
+            val = float(str(v).replace("°", "").replace("deg", "").strip())
+            return val if not (math.isnan(val) or math.isinf(val)) else None
+        except Exception:
+            return None
+
+    lat_num = _to_float(raw_lat)
+    lon_num = _to_float(raw_lon)
+    if lat_num is not None and lon_num is not None and not (lat_num == 0.0 and lon_num == 0.0):
+        return round(lat_num, 6), round(lon_num, 6)
+
+    clean_well = re.sub(r"[_\s\-]+", "", str(well_id or "")).lower().strip()
+    clean_loc = str(location or "").strip().lower()
+
+    if clean_well and clean_well not in ["unknownwell", "unknown", "none", "null", ""]:
+        try:
+            with _get_sqlite_conn() as conn:
+                # 1. Check registered_wells first for matching well_id
+                r_wells = conn.execute(
+                    "SELECT well_id, field, latitude, longitude FROM registered_wells WHERE latitude IS NOT NULL AND longitude IS NOT NULL"
+                ).fetchall()
+                for rw in r_wells:
+                    rw_id = re.sub(r"[_\s\-]+", "", str(rw["well_id"] or "")).lower().strip()
+                    rw_field = str(rw["field"] or "").strip().lower()
+                    if rw_id == clean_well:
+                        if clean_loc and rw_field:
+                            # Verify if basin/field matches or either is a substring
+                            if (clean_loc in rw_field) or (rw_field in clean_loc):
+                                w_lat = _to_float(rw["latitude"])
+                                w_lon = _to_float(rw["longitude"])
+                                if w_lat is not None and w_lon is not None:
+                                    return round(w_lat, 6), round(w_lon, 6)
+                        else:
+                            w_lat = _to_float(rw["latitude"])
+                            w_lon = _to_float(rw["longitude"])
+                            if w_lat is not None and w_lon is not None:
+                                return round(w_lat, 6), round(w_lon, 6)
+
+                # 2. Check existing documents matching well_id and location
+                r_docs = conn.execute(
+                    "SELECT wellId, location, latitude, longitude FROM documents WHERE latitude IS NOT NULL AND longitude IS NOT NULL"
+                ).fetchall()
+                for rd in r_docs:
+                    rd_id = re.sub(r"[_\s\-]+", "", str(rd["wellId"] or "")).lower().strip()
+                    rd_loc = str(rd["location"] or "").strip().lower()
+                    if rd_id == clean_well:
+                        if clean_loc and rd_loc:
+                            if (clean_loc in rd_loc) or (rd_loc in clean_loc):
+                                d_lat = _to_float(rd["latitude"])
+                                d_lon = _to_float(rd["longitude"])
+                                if d_lat is not None and d_lon is not None:
+                                    return round(d_lat, 6), round(d_lon, 6)
+                        else:
+                            d_lat = _to_float(rd["latitude"])
+                            d_lon = _to_float(rd["longitude"])
+                            if d_lat is not None and d_lon is not None:
+                                return round(d_lat, 6), round(d_lon, 6)
+        except Exception as e:
+            logger.debug(f"Coordinate lookup failed: {e}")
+
+    # Fallback to default specified coordinates
+    return DEFAULT_FALLBACK_LAT, DEFAULT_FALLBACK_LON
+
 def register_or_update_well(well_data: Dict[str, Any]) -> Dict[str, Any]:
     """Registers or updates a well discovered via document OCR or telemetry ingestion."""
     well_id = (
@@ -171,16 +251,7 @@ def register_or_update_well(well_data: Dict[str, Any]) -> Dict[str, Any]:
     source = well_data.get("source") or "Document OCR"
     last_timestamp = well_data.get("last_timestamp") or well_data.get("uploadedAt") or datetime.now(timezone.utc).isoformat()
     
-    raw_lat = well_data.get("latitude")
-    raw_lon = well_data.get("longitude")
-    try:
-        latitude = float(raw_lat) if raw_lat is not None else None
-    except (ValueError, TypeError):
-        latitude = None
-    try:
-        longitude = float(raw_lon) if raw_lon is not None else None
-    except (ValueError, TypeError):
-        longitude = None
+    latitude, longitude = resolve_coordinates(well_id, field, well_data.get("latitude"), well_data.get("longitude"))
 
     with _db_write_lock:
         with _get_sqlite_conn() as conn:
@@ -369,22 +440,28 @@ def upload_file_to_supabase(file_bytes: bytes, file_name: str, content_type: str
     file_path = f"telemetry-reports/{timestamp}_{clean_name}"
     
     if supabase_client:
-        try:
-            supabase_client.storage.from_(SUPABASE_BUCKET).upload(
-                path=file_path,
-                file=file_bytes,
-                file_options={"content-type": content_type, "upsert": "true"}
-            )
-            public_url_resp = supabase_client.storage.from_(SUPABASE_BUCKET).get_public_url(file_path)
-            return {
-                "success": True,
-                "file_path": file_path,
-                "public_url": public_url_resp
-            }
-        except Exception as err:
-            if not _supabase_storage_warned:
-                logger.warning(f"Supabase Storage Upload (bucket: '{SUPABASE_BUCKET}'): {err}. Falling back to local storage serving.")
-                _supabase_storage_warned = True
+        for attempt in range(2):
+            try:
+                supabase_client.storage.from_(SUPABASE_BUCKET).upload(
+                    path=file_path,
+                    file=file_bytes,
+                    file_options={"content-type": content_type, "upsert": "true"}
+                )
+                public_url_resp = supabase_client.storage.from_(SUPABASE_BUCKET).get_public_url(file_path)
+                return {
+                    "success": True,
+                    "file_path": file_path,
+                    "public_url": public_url_resp
+                }
+            except Exception as err:
+                err_msg = str(err)
+                if ("Server disconnected" in err_msg or "ConnectionReset" in err_msg or "RemoteDisconnected" in err_msg) and attempt == 0:
+                    time.sleep(0.2)
+                    continue
+                if not _supabase_storage_warned:
+                    logger.warning(f"Supabase Storage Upload (bucket: '{SUPABASE_BUCKET}'): {err}. Falling back to local storage serving.")
+                    _supabase_storage_warned = True
+                break
 
     return {
         "success": True,
@@ -417,110 +494,114 @@ def insert_document_record(record: Dict[str, Any]) -> Dict[str, Any]:
                 assigned_sl = (row["max_sl"] if row else 0) + 1
                 is_duplicate = False
 
-        raw_lat = record.get("latitude")
-        raw_lon = record.get("longitude")
-        if raw_lat is None or raw_lon is None:
-            ocr_p = record.get("ocrData") or {}
-            if isinstance(ocr_p, dict):
-                p_fields = ocr_p.get("parsed_fields") or {}
-                if raw_lat is None:
-                    raw_lat = p_fields.get("latitude")
-                if raw_lon is None:
-                    raw_lon = p_fields.get("longitude")
-        try:
-            latitude = float(raw_lat) if raw_lat is not None else None
-        except (ValueError, TypeError):
-            latitude = None
-        try:
-            longitude = float(raw_lon) if raw_lon is not None else None
-        except (ValueError, TypeError):
-            longitude = None
+    raw_lat = record.get("latitude")
+    raw_lon = record.get("longitude")
+    if raw_lat is None or raw_lon is None:
+        ocr_p = record.get("ocrData") or {}
+        if isinstance(ocr_p, dict):
+            p_fields = ocr_p.get("parsed_fields") or {}
+            if raw_lat is None:
+                raw_lat = p_fields.get("latitude")
+            if raw_lon is None:
+                raw_lon = p_fields.get("longitude")
+    try:
+        latitude = float(raw_lat) if raw_lat is not None else None
+    except (ValueError, TypeError):
+        latitude = None
+    try:
+        longitude = float(raw_lon) if raw_lon is not None else None
+    except (ValueError, TypeError):
+        longitude = None
 
-        # Resolve well identifier: if wellId does not exist, use well_name or parsed_fields
-        p_fields = (record.get("ocrData") or {}).get("parsed_fields") or {}
-        well_candidate = (
-            record.get("wellId")
-            or record.get("well_id")
-            or record.get("well_name")
-            or record.get("wellName")
-            or p_fields.get("well_name")
-            or p_fields.get("wellId")
-            or p_fields.get("well_id")
-            or ""
-        )
-        invalid_well_ids = {
-            "unknown-well", "unknown well", "unknown", "null", "none", "n/a", 
-            "identification", "identifier", "well", "type", "clean", 
-            "1d", "y", "report", "well identification", ""
-        }
-        if not well_candidate or str(well_candidate).strip().lower() in invalid_well_ids:
-            fn_well = SchemaParser._extract_well_from_filename(file_name)
-            if fn_well:
-                well_candidate = fn_well
-            else:
-                well_candidate = "UNKNOWN-WELL"
-        well_candidate = str(well_candidate).strip()
+    # Resolve well identifier: if wellId does not exist, use well_name or parsed_fields
+    p_fields = (record.get("ocrData") or {}).get("parsed_fields") or {}
+    well_candidate = (
+        record.get("wellId")
+        or record.get("well_id")
+        or record.get("well_name")
+        or record.get("wellName")
+        or p_fields.get("well_name")
+        or p_fields.get("wellId")
+        or p_fields.get("well_id")
+        or ""
+    )
+    invalid_well_ids = {
+        "unknown-well", "unknown well", "unknown", "null", "none", "n/a", 
+        "identification", "identifier", "well", "type", "clean", 
+        "1d", "y", "report", "well identification", ""
+    }
+    if not well_candidate or str(well_candidate).strip().lower() in invalid_well_ids:
+        fn_well = SchemaParser._extract_well_from_filename(file_name)
+        if fn_well:
+            well_candidate = fn_well
+        else:
+            well_candidate = "UNKNOWN-WELL"
+    well_candidate = str(well_candidate).strip()
 
-        raw_wd = record.get("water_depth_m")
-        if raw_wd is None:
-            raw_wd = record.get("water_depth")
-        if raw_wd is None:
-            ocr_p = record.get("ocrData") or {}
-            if isinstance(ocr_p, dict):
-                p_fields = ocr_p.get("parsed_fields") or {}
-                raw_wd = p_fields.get("water_depth_m") or p_fields.get("water_depth") or p_fields.get("wd")
-        try:
-            water_depth_m = float(str(raw_wd).replace(":", ".").replace("m", "").strip()) if raw_wd is not None else None
-        except (ValueError, TypeError):
-            water_depth_m = None
+    raw_wd = record.get("water_depth_m")
+    if raw_wd is None:
+        raw_wd = record.get("water_depth")
+    if raw_wd is None:
+        ocr_p = record.get("ocrData") or {}
+        if isinstance(ocr_p, dict):
+            p_fields = ocr_p.get("parsed_fields") or {}
+            raw_wd = p_fields.get("water_depth_m") or p_fields.get("water_depth") or p_fields.get("wd")
+    try:
+        water_depth_m = float(str(raw_wd).replace(":", ".").replace("m", "").strip()) if raw_wd is not None else None
+    except (ValueError, TypeError):
+        water_depth_m = None
 
-        raw_operator = record.get("operator")
-        if not raw_operator:
-            ocr_p = record.get("ocrData") or {}
-            if isinstance(ocr_p, dict):
-                p_fields = ocr_p.get("parsed_fields") or {}
-                raw_operator = p_fields.get("operator") or p_fields.get("personnel")
-        operator_val = raw_operator or "Equinor / ONGC"
+    raw_operator = record.get("operator")
+    if not raw_operator:
+        ocr_p = record.get("ocrData") or {}
+        if isinstance(ocr_p, dict):
+            p_fields = ocr_p.get("parsed_fields") or {}
+            raw_operator = p_fields.get("operator") or p_fields.get("personnel")
+    operator_val = raw_operator or "Equinor / ONGC"
 
-        new_doc = {
-            "id": doc_id,
-            "slNo": assigned_sl,
-            "wellId": well_candidate,
-            "location": record.get("location", "Offshore Basin"),
-            "uploadedAt": record.get("uploadedAt") or time.strftime("%b %d, %Y %I:%M %p"),
-            "status": record.get("status", "Pending"),
-            "remarks": record.get("remarks", ""),
-            "depth": record.get("depth", "N/A"),
-            "date": record.get("date") or time.strftime("%Y-%m-%d"),
-            "solution": record.get("solution", "Pending supervisor sign-off"),
-            "fileType": record.get("fileType", "PDF"),
-            "fileName": record.get("fileName", "Report.pdf"),
-            "fileSize": record.get("fileSize", "1.2 MB"),
-            "fileUrl": record.get("fileUrl", ""),
-            "confidence": record.get("confidence", 0.95),
-            "ocrData": record.get("ocrData", {}),
-            "fileHash": file_hash,
-            "latitude": latitude,
-            "longitude": longitude,
-            "water_depth_m": water_depth_m,
-            "operator": operator_val
-        }
+    raw_location = record.get("location") or "Offshore Basin"
+    latitude, longitude = resolve_coordinates(well_candidate, raw_location, latitude, longitude)
 
-        # Synchronize caller record so it holds the exact persisted doc ID & serial number
-        record["id"] = new_doc["id"]
-        record["slNo"] = new_doc["slNo"]
-        record["latitude"] = new_doc["latitude"]
-        record["longitude"] = new_doc["longitude"]
-        record["water_depth_m"] = new_doc["water_depth_m"]
-        record["operator"] = new_doc["operator"]
-        if is_duplicate:
-            record["_already_exists"] = True
-            new_doc["_already_exists"] = True
-            record["message"] = f"File '{file_name}' has already been added and parsed."
-            new_doc["message"] = f"File '{file_name}' has already been added and parsed."
+    new_doc = {
+        "id": doc_id,
+        "slNo": assigned_sl,
+        "wellId": well_candidate,
+        "location": raw_location,
+        "uploadedAt": record.get("uploadedAt") or time.strftime("%b %d, %Y %I:%M %p"),
+        "status": record.get("status", "Pending"),
+        "remarks": record.get("remarks", ""),
+        "depth": record.get("depth", "N/A"),
+        "date": record.get("date") or time.strftime("%Y-%m-%d"),
+        "solution": record.get("solution", "Pending supervisor sign-off"),
+        "fileType": record.get("fileType", "PDF"),
+        "fileName": record.get("fileName", "Report.pdf"),
+        "fileSize": record.get("fileSize", "1.2 MB"),
+        "fileUrl": record.get("fileUrl", ""),
+        "confidence": record.get("confidence", 0.95),
+        "ocrData": record.get("ocrData", {}),
+        "fileHash": file_hash,
+        "latitude": latitude,
+        "longitude": longitude,
+        "water_depth_m": water_depth_m,
+        "operator": operator_val
+    }
 
-        # 1. Local SQLite persistence
-        ocr_json = json.dumps(new_doc["ocrData"])
+    # Synchronize caller record so it holds the exact persisted doc ID & serial number
+    record["id"] = new_doc["id"]
+    record["slNo"] = new_doc["slNo"]
+    record["latitude"] = new_doc["latitude"]
+    record["longitude"] = new_doc["longitude"]
+    record["water_depth_m"] = new_doc["water_depth_m"]
+    record["operator"] = new_doc["operator"]
+    if is_duplicate:
+        record["_already_exists"] = True
+        new_doc["_already_exists"] = True
+        record["message"] = f"File '{file_name}' has already been added and parsed."
+        new_doc["message"] = f"File '{file_name}' has already been added and parsed."
+
+    # 1. Local SQLite persistence
+    ocr_json = json.dumps(new_doc["ocrData"])
+    with _db_write_lock:
         with _get_sqlite_conn() as conn:
             conn.execute("""
                 INSERT OR REPLACE INTO documents 
@@ -536,36 +617,122 @@ def insert_document_record(record: Dict[str, Any]) -> Dict[str, Any]:
             ))
             conn.commit()
 
-        # Register well if valid wellId found
-        well_id = (new_doc.get("wellId") or "").strip()
-        if well_id and well_id.lower() not in ["unknown well", "unknown", "none", "null"]:
-            clean_d = re.sub(r"[^\d.]", "", str(new_doc.get("depth", "3000")))
+    # 2. Supabase Cloud persistence (dispatched asynchronously to ensure zero ingestion latency)
+    if supabase_client and not _supabase_offline:
+        allowed_supabase_cols = {
+            "id", "slNo", "wellId", "location", "uploadedAt", "status",
+            "remarks", "depth", "date", "solution", "fileType", "fileName",
+            "fileSize", "fileUrl", "confidence", "ocrData", "fileHash",
+            "filename", "storage_path", "document_type", "checksum",
+            "processing_status", "extraction_status", "verification_status",
+            "source_metadata", "organization_id"
+        }
+        supabase_doc = {k: v for k, v in new_doc.items() if k in allowed_supabase_cols}
+        
+        def _bg_sync_supabase_doc(s_doc):
             try:
-                num_depth = float(clean_d) if clean_d else 3000.0
-            except ValueError:
-                num_depth = 3000.0
-            register_or_update_well({
-                "well_id": well_id,
-                "name": f"Well {well_id}",
-                "field": new_doc.get("location") or "Assam / Offshore Basin",
-                "operator": operator_val,
-                "status": "COMPLETED",
-                "current_md": num_depth,
-                "tvd": round(num_depth * 0.88, 2),
-                "water_depth_m": water_depth_m,
-                "latitude": new_doc.get("latitude"),
-                "longitude": new_doc.get("longitude"),
-                "last_timestamp": new_doc.get("uploadedAt") or new_doc.get("date"),
-                "source": "Document OCR"
-            })
+                supabase_client.table("documents").upsert(s_doc, on_conflict="id").execute()
+            except Exception as sb_err:
+                logger.debug(f"Supabase document upsert warning: {sb_err}")
 
-        return new_doc
+        threading.Thread(target=_bg_sync_supabase_doc, args=(supabase_doc,), daemon=True).start()
+
+    # Register well if valid wellId found
+    well_id = (new_doc.get("wellId") or "").strip()
+    if well_id and well_id.lower() not in ["unknown well", "unknown", "none", "null"]:
+        clean_d = re.sub(r"[^\d.]", "", str(new_doc.get("depth", "3000")))
+        try:
+            num_depth = float(clean_d) if clean_d else 3000.0
+        except ValueError:
+            num_depth = 3000.0
+        register_or_update_well({
+            "well_id": well_id,
+            "name": f"Well {well_id}",
+            "field": new_doc.get("location") or "Assam / Offshore Basin",
+            "operator": operator_val,
+            "status": "COMPLETED",
+            "current_md": num_depth,
+            "tvd": round(num_depth * 0.88, 2),
+            "water_depth_m": water_depth_m,
+            "latitude": new_doc.get("latitude"),
+            "longitude": new_doc.get("longitude"),
+            "last_timestamp": new_doc.get("uploadedAt") or new_doc.get("date"),
+            "source": "Document OCR"
+        })
+
+    return new_doc
 
 def fetch_all_documents() -> List[Dict[str, Any]]:
-    """Fetches all indexed telemetry documents from local SQLite with strict deduplication."""
+    """Fetches all indexed telemetry documents from Supabase Cloud with fallback to local SQLite."""
+    global _supabase_offline
+    docs = []
+    
+    # 1. Try Supabase cloud fetch first
+    if supabase_client and not _supabase_offline:
+        try:
+            res = supabase_client.table("documents").select("*").order("slNo", desc=False).execute()
+            cloud_rows = res.data or []
+            if cloud_rows:
+                seen_names = set()
+                seen_ids = set()
+                for d in cloud_rows:
+                    f_name = (d.get("fileName") or "").strip().lower()
+                    doc_id = d.get("id")
+                    if (f_name and f_name in seen_names) or (doc_id and doc_id in seen_ids):
+                        continue
+                    if f_name:
+                        seen_names.add(f_name)
+                    if doc_id:
+                        seen_ids.add(doc_id)
+                    if d.get("ocrData") and isinstance(d["ocrData"], str):
+                        try:
+                            d["ocrData"] = json.loads(d["ocrData"])
+                        except Exception:
+                            pass
+
+                    # Extract coordinates if present inside ocrData or resolve via wellId & location
+                    ocr_p = (d.get("ocrData") or {}).get("parsed_fields") if isinstance(d.get("ocrData"), dict) else {}
+                    raw_lat = d.get("latitude") or (ocr_p.get("latitude") if isinstance(ocr_p, dict) else None)
+                    raw_lon = d.get("longitude") or (ocr_p.get("longitude") if isinstance(ocr_p, dict) else None)
+                    res_lat, res_lon = resolve_coordinates(d.get("wellId"), d.get("location"), raw_lat, raw_lon)
+                    d["latitude"] = res_lat
+                    d["longitude"] = res_lon
+
+                    docs.append(d)
+                
+                # Assign clean sequential numbers
+                for idx, doc in enumerate(docs):
+                    doc["slNo"] = idx + 1
+
+                # Background sync to local SQLite for offline resilience & fast local search
+                try:
+                    with _db_write_lock:
+                        with _get_sqlite_conn() as conn:
+                            for doc in docs:
+                                ocr_str = json.dumps(doc.get("ocrData")) if isinstance(doc.get("ocrData"), (dict, list)) else (doc.get("ocrData") or "{}")
+                                conn.execute("""
+                                    INSERT OR REPLACE INTO documents 
+                                    (id, slNo, wellId, location, uploadedAt, status, remarks, depth, date, solution, fileType, fileName, fileSize, fileUrl, confidence, ocrData, fileHash, latitude, longitude, water_depth_m, operator, created_at)
+                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                """, (
+                                    doc.get("id"), doc.get("slNo"), doc.get("wellId"), doc.get("location"),
+                                    doc.get("uploadedAt"), doc.get("status"), doc.get("remarks"), doc.get("depth"),
+                                    doc.get("date"), doc.get("solution"), doc.get("fileType"), doc.get("fileName"),
+                                    doc.get("fileSize"), doc.get("fileUrl"), doc.get("confidence", 0.95), ocr_str,
+                                    doc.get("fileHash"), doc.get("latitude"), doc.get("longitude"),
+                                    doc.get("water_depth_m"), doc.get("operator"), time.time()
+                                ))
+                            conn.commit()
+                except Exception as sync_err:
+                    logger.debug(f"Local SQLite cache sync warning: {sync_err}")
+
+                return docs
+        except Exception as e:
+            logger.warning(f"Supabase fetch_all_documents failed, falling back to local SQLite: {e}")
+
+    # 2. Fallback to local SQLite
     with _get_sqlite_conn() as conn:
         rows = conn.execute("SELECT * FROM documents ORDER BY slNo ASC, created_at ASC").fetchall()
-        docs = []
         seen_names = set()
         seen_ids = set()
         for r in rows:
@@ -578,11 +745,19 @@ def fetch_all_documents() -> List[Dict[str, Any]]:
                 seen_names.add(f_name)
             if doc_id:
                 seen_ids.add(doc_id)
-            if d.get("ocrData"):
+            if d.get("ocrData") and isinstance(d["ocrData"], str):
                 try:
                     d["ocrData"] = json.loads(d["ocrData"])
                 except Exception:
                     pass
+
+            ocr_p = (d.get("ocrData") or {}).get("parsed_fields") if isinstance(d.get("ocrData"), dict) else {}
+            raw_lat = d.get("latitude") or (ocr_p.get("latitude") if isinstance(ocr_p, dict) else None)
+            raw_lon = d.get("longitude") or (ocr_p.get("longitude") if isinstance(ocr_p, dict) else None)
+            res_lat, res_lon = resolve_coordinates(d.get("wellId"), d.get("location"), raw_lat, raw_lon)
+            d["latitude"] = res_lat
+            d["longitude"] = res_lon
+
             docs.append(d)
         
         # Ensure clean sequential numbering
@@ -591,7 +766,7 @@ def fetch_all_documents() -> List[Dict[str, Any]]:
         return docs
 
 def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Updates verified telemetry parameters in dedicated store."""
+    """Updates verified telemetry parameters in dedicated store and cloud Supabase."""
     fields = dict(fields)
     if "well_name" in fields and ("wellId" not in fields or not fields.get("wellId")):
         fields["wellId"] = fields["well_name"]
@@ -603,6 +778,23 @@ def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, A
             fields["water_depth_m"] = float(fields["water_depth"]) if fields["water_depth"] is not None else None
         except Exception:
             pass
+
+    # Update Supabase Cloud
+    if supabase_client and not _supabase_offline:
+        try:
+            allowed_supabase_cols = {
+                "id", "slNo", "wellId", "location", "uploadedAt", "status",
+                "remarks", "depth", "date", "solution", "fileType", "fileName",
+                "fileSize", "fileUrl", "confidence", "ocrData", "fileHash",
+                "filename", "storage_path", "document_type", "checksum",
+                "processing_status", "extraction_status", "verification_status",
+                "source_metadata", "organization_id"
+            }
+            cloud_update = {k: v for k, v in fields.items() if k in allowed_supabase_cols}
+            if cloud_update:
+                supabase_client.table("documents").update(cloud_update).eq("id", doc_id).execute()
+        except Exception as e:
+            logger.warning(f"Supabase update_document failed: {e}")
 
     with _get_sqlite_conn() as conn:
         set_clauses = []
@@ -619,7 +811,7 @@ def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, A
         row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
         if row:
             doc = dict(row)
-            if doc.get("ocrData"):
+            if doc.get("ocrData") and isinstance(doc["ocrData"], str):
                 try:
                     doc["ocrData"] = json.loads(doc["ocrData"])
                 except Exception:
@@ -658,7 +850,13 @@ def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, A
     return None
 
 def delete_document(doc_id: str) -> bool:
-    """Deletes document record from dedicated store."""
+    """Deletes document record from dedicated store and cloud Supabase."""
+    if supabase_client and not _supabase_offline:
+        try:
+            supabase_client.table("documents").delete().eq("id", doc_id).execute()
+        except Exception as e:
+            logger.warning(f"Supabase delete_document error: {e}")
+
     with _get_sqlite_conn() as conn:
         conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
         conn.commit()

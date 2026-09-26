@@ -34,12 +34,11 @@ class VramBatchHeuristic:
     def compute_worker_count(cls) -> int:
         """
         Calculates safe parallel worker thread count based on CPU core count and free RAM.
-        Prevents system freezing by reserving threads for OS, UI, and backend server.
+        Scales up to 16 workers for high-speed multi-file / batch processing.
         """
         import os
-        cpu_count = os.cpu_count() or 4
-        # For 14-core / 20-thread CPU, allocate 8 parallel workers (leaving 12 threads free)
-        workers = max(4, min(cpu_count - 4, 10))
+        cpu_count = os.cpu_count() or 8
+        workers = max(8, min(cpu_count, 16))
         return workers
 
     @classmethod

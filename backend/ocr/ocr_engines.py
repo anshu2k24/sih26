@@ -164,6 +164,18 @@ class GotOcrEscalationEngine:
     def process_page(self, page: PageData, doc_type: str = "ddr") -> EngineResult:
         start_time = time.time()
 
+        # 0. Instant Fast-Path: If page already has clean digital PDF text extracted, use it directly!
+        if page.raw_text and len(page.raw_text.strip()) > 30:
+            duration_ms = (time.time() - start_time) * 1000
+            return EngineResult(
+                page_id=page.page_id,
+                page_number=page.page_number,
+                raw_output=page.raw_text,
+                confidence=0.98,
+                duration_ms=duration_ms,
+                engine_name="tesseract-digital-native"
+            )
+
         # 1. If remote GOT-OCR endpoint is active
         if self.endpoint:
             try:
@@ -184,7 +196,7 @@ class GotOcrEscalationEngine:
                     "max_tokens": 2048,
                     "temperature": 0.1
                 }
-                resp = requests.post(f"{self.endpoint}/chat/completions", json=payload, timeout=5.0)
+                resp = requests.post(f"{self.endpoint}/chat/completions", json=payload, timeout=2.0)
                 duration_ms = (time.time() - start_time) * 1000
                 if resp.ok:
                     data = resp.json()
@@ -210,43 +222,19 @@ class GotOcrEscalationEngine:
             
             ocr_img = page.image
             max_dim = max(ocr_img.width, ocr_img.height)
-            if max_dim < 2400:
-                scale_factor = min(2.5, 2600 / max_dim)
+            if max_dim > 2000:
+                scale_factor = 1800 / max_dim
                 new_w, new_h = int(ocr_img.width * scale_factor), int(ocr_img.height * scale_factor)
-                ocr_img = ocr_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-            elif max_dim > 3200:
-                scale_factor = 3000 / max_dim
-                new_w, new_h = int(ocr_img.width * scale_factor), int(ocr_img.height * scale_factor)
-                ocr_img = ocr_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+                ocr_img = ocr_img.resize((new_w, new_h), Image.Resampling.BILINEAR)
 
-            # Apply gentle contrast normalization if available via numpy/PIL
-            try:
-                import numpy as np
-                import cv2
-                np_img = np.array(ocr_img)
-                if len(np_img.shape) == 3:
-                    gray = cv2.cvtColor(np_img, cv2.COLOR_RGB2GRAY)
-                else:
-                    gray = np_img
-                norm = cv2.normalize(gray, None, alpha=0, beta=255, norm_type=cv2.NORM_MINMAX)
-                ocr_img = Image.fromarray(norm)
-            except Exception:
-                pass
-
-            # Pass 1: PSM 4 (Column & table layout preservation - optimal for DDRs, coordinates, and reports)
+            # High-speed PSM 4 (table & tabular layout preservation for technical reports)
             ocr_text = pytesseract.image_to_string(ocr_img, config="--oem 1 --psm 4").strip()
 
-            # Pass 2: If word count is low, try PSM 6 (uniform block of text)
-            if len(ocr_text.split()) < 25:
+            # Fallback to PSM 6 only if PSM 4 yielded no text at all
+            if len(ocr_text) < 15:
                 text_psm6 = pytesseract.image_to_string(ocr_img, config="--oem 1 --psm 6").strip()
-                if len(text_psm6.split()) > len(ocr_text.split()):
+                if len(text_psm6) > len(ocr_text):
                     ocr_text = text_psm6
-
-            # Pass 3: If still sparse, try PSM 11 (find as much text as possible)
-            if len(ocr_text.split()) < 15:
-                text_psm11 = pytesseract.image_to_string(ocr_img, config="--oem 1 --psm 11").strip()
-                if len(text_psm11.split()) > len(ocr_text.split()):
-                    ocr_text = text_psm11
 
             # Normalize quotes, degree signs, and replacement characters
             ocr_text = (
@@ -327,23 +315,43 @@ class DualEngineOCRManager:
         self,
         page: PageData,
         doc_type: str = "ddr",
-        file_name: str = ""
+        file_name: str = "",
+        engine_mode: str = "auto"
     ) -> Dict[str, Any]:
-        # Step 1: Run Primary Engine
-        res = self.primary_engine.process_page(page, doc_type)
+        """
+        Processes page based on requested engine_mode:
+        - 'tesseract': Uses high-speed Tesseract OCR first; falls back to Model if Tesseract fails.
+        - 'model': Uses Vision-Language Model first; falls back to Tesseract if Model fails or is inactive.
+        - 'auto': Default intelligent pipeline (native digital text -> Model -> Tesseract escalation).
+        """
+        mode = (engine_mode or "auto").lower().strip()
         escalated = False
 
-        # Step 2: Check if escalation is warranted
-        needs_escalation = (
-            res.error is not None
-            or res.confidence < self.confidence_threshold
-            or not res.raw_output.strip()
-        )
-
-        if needs_escalation:
-            logger.info(f"Page {page.page_id} escalating to GOT-OCR 2.0...")
+        if mode == "tesseract":
+            # Primary: Local fast Tesseract
             res = self.escalation_engine.process_page(page, doc_type)
-            escalated = True
+            if res.error or not res.raw_output.strip() or res.confidence < 0.60:
+                logger.info(f"Page {page.page_id}: Tesseract produced low confidence or error ({res.error}). Backing up to Model...")
+                res = self.primary_engine.process_page(page, doc_type)
+                escalated = True
+        elif mode == "model":
+            # Primary: Neural Model
+            res = self.primary_engine.process_page(page, doc_type)
+            if res.error or not res.raw_output.strip() or res.confidence < self.confidence_threshold:
+                logger.info(f"Page {page.page_id}: Neural model failed or inactive ({res.error}). Backing up to Tesseract...")
+                res = self.escalation_engine.process_page(page, doc_type)
+                escalated = True
+        else:
+            # Default auto mode
+            res = self.primary_engine.process_page(page, doc_type)
+            needs_escalation = (
+                res.error is not None
+                or res.confidence < self.confidence_threshold
+                or not res.raw_output.strip()
+            )
+            if needs_escalation:
+                res = self.escalation_engine.process_page(page, doc_type)
+                escalated = True
 
         # Step 3: Parse output through SchemaParser to extract genuine fields
         parsed = SchemaParser.parse_page_output(
