@@ -119,6 +119,16 @@ class DocumentUpdateRequest(BaseModel):
     waterDepth: Optional[Union[float, str]] = None
     operator: Optional[str] = None
 
+@router.get("/")
+def root_index():
+    return {
+        "status": "ok",
+        "service": "ORIS eRTMAC-NWIS Intelligent Platform",
+        "version": "3.0.0",
+        "docs": "/docs"
+    }
+
+@router.get("/health")
 @router.get("/api/health")
 def health_check():
     vram_info = VramBatchHeuristic.get_system_vram_info()
