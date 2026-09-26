@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import hashlib
 import zipfile
 import uuid
+import sys
 from typing import List, Dict, Any, Optional, Set, Union
 from fastapi import FastAPI, APIRouter, UploadFile, File, Form, HTTPException, Response, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -619,13 +620,6 @@ def _find_upload_file(doc_id: str, filename: str) -> Optional[Path]:
             for f in sub.iterdir():
                 if f.is_file() and (f.name.lower() == clean_name.lower() or f.name.replace(" ", "_").lower() == clean_target):
                     return f
-
-    # 5. Search in system downloads folder if available
-    dl_dir = Path(r"C:\Users\DHRUVA\Downloads\Well report")
-    if dl_dir.exists():
-        candidate = dl_dir / clean_name
-        if candidate.is_file():
-            return candidate
 
     return None
 
@@ -1441,7 +1435,7 @@ def get_offset_events(well_id: str, current_md: float = 3000.0, radius: float = 
 # ── Real-Time ML Risk & Anomaly Scoring Endpoint ──────────────
 @router.get("/api/wells/{well_id:path}/risk")
 def get_well_risk(well_id: str):
-    st = _get_or_init_well_state(well_id)
+    _get_or_init_well_state(well_id)
     return {
         "well_id": well_id,
         "status": "SUCCESS",
@@ -1470,7 +1464,6 @@ def get_well_intelligence(well_id: str, active_well_id: Optional[str] = None):
     }
 
 # ── Reports & Shift Handover Endpoints ─────────────────────────
-import sys
 if str(BASE_DIR / "src") not in sys.path:
     sys.path.insert(0, str(BASE_DIR / "src"))
 
@@ -1545,7 +1538,6 @@ def list_reports(well_id: Optional[str] = None):
 
 @router.post("/api/reports/generate")
 def generate_report_endpoint(body: GenerateReportRequest):
-    global _oris_reports
     well_id = body.well_id or "15/9-F-15"
     md = float(body.current_md or 3148.5)
     tvd = round(md * 0.89, 1)
