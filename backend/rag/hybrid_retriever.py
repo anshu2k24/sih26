@@ -4,7 +4,7 @@ from typing import List, Dict, Any, Optional
 try:
     from rank_bm25 import BM25Okapi
 except ImportError:
-    BM25Okapi = None
+    BM25Okapi: Any = None
 
 from backend.rag.vector_store import ChromaVectorStore, VectorSearchResult
 from backend.rag.chunker import DocumentChunk
@@ -25,7 +25,7 @@ class HybridRetriever:
     def __init__(self):
         self.vector_store = ChromaVectorStore.get_instance()
         self.corpus_chunks: List[DocumentChunk] = []
-        self.bm25: Optional[BM25Okapi] = None
+        self.bm25: Any = None
         self._sync_corpus_from_store()
 
     @classmethod
@@ -40,20 +40,25 @@ class HybridRetriever:
             total = self.vector_store.count()
             if total > 0:
                 all_data = self.vector_store.collection.get()
-                ids = all_data["ids"]
-                texts = all_data["documents"]
-                metas = all_data["metadatas"]
+                ids = all_data.get("ids") or []
+                texts = all_data.get("documents") or []
+                metas = all_data.get("metadatas") or []
                 
-                self.corpus_chunks = [
-                    DocumentChunk(
-                        chunk_id=ids[i],
-                        text=texts[i],
-                        metadata=metas[i] if metas else {}
+                chunks: List[DocumentChunk] = []
+                for i in range(min(len(ids), len(texts))):
+                    chunk_text = str(texts[i]) if texts[i] is not None else ""
+                    raw_meta = metas[i] if (metas and i < len(metas) and metas[i]) else {}
+                    chunk_meta: Dict[str, Any] = dict(raw_meta) if hasattr(raw_meta, "items") else {}
+                    chunks.append(
+                        DocumentChunk(
+                            chunk_id=str(ids[i]),
+                            text=chunk_text,
+                            metadata=chunk_meta
+                        )
                     )
-                    for i in range(len(ids))
-                ]
+                self.corpus_chunks = chunks
                 tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
-                if tokenized_corpus and BM25Okapi is not None:
+                if tokenized_corpus and callable(BM25Okapi):
                     self.bm25 = BM25Okapi(tokenized_corpus)
         except Exception:
             self.corpus_chunks = []
@@ -73,7 +78,7 @@ class HybridRetriever:
         self.corpus_chunks = list(chunk_map.values())
         
         tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
-        if tokenized_corpus and BM25Okapi is not None:
+        if tokenized_corpus and callable(BM25Okapi):
             self.bm25 = BM25Okapi(tokenized_corpus)
 
     def delete_chunks_by_doc_id(self, doc_id: str):
@@ -81,7 +86,7 @@ class HybridRetriever:
         self.vector_store.delete_chunks_by_doc_id(doc_id)
         self.corpus_chunks = [c for c in self.corpus_chunks if c.metadata.get("doc_id") != doc_id]
         tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
-        if tokenized_corpus and BM25Okapi is not None:
+        if tokenized_corpus and callable(BM25Okapi):
             self.bm25 = BM25Okapi(tokenized_corpus)
         else:
             self.bm25 = None
