@@ -125,6 +125,34 @@ def _init_local_db():
             conn.execute("ALTER TABLE registered_wells ADD COLUMN water_depth_m REAL;")
         except Exception:
             pass
+
+        # Seed from bundled JSON if documents table is empty (e.g. fresh cloud deployment)
+        try:
+            doc_cnt = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+            if doc_cnt == 0:
+                seed_file = Path(__file__).resolve().parent / "seed_documents.json"
+                if seed_file.exists():
+                    logger.info(f"Seeding local SQLite documents from {seed_file}...")
+                    with open(seed_file, "r", encoding="utf-8") as f:
+                        seed_data = json.load(f)
+                    for doc in seed_data:
+                        ocr_str = json.dumps(doc.get("ocrData")) if isinstance(doc.get("ocrData"), (dict, list)) else (doc.get("ocrData") or "{}")
+                        conn.execute("""
+                            INSERT OR IGNORE INTO documents 
+                            (id, slNo, wellId, location, uploadedAt, status, remarks, depth, date, solution, fileType, fileName, fileSize, fileUrl, confidence, ocrData, fileHash, latitude, longitude, water_depth_m, operator, created_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, (
+                            doc.get("id"), doc.get("slNo"), doc.get("wellId"), doc.get("location"),
+                            doc.get("uploadedAt"), doc.get("status"), doc.get("remarks"), doc.get("depth"),
+                            doc.get("date"), doc.get("solution"), doc.get("fileType"), doc.get("fileName"),
+                            doc.get("fileSize"), doc.get("fileUrl"), doc.get("confidence", 0.95), ocr_str,
+                            doc.get("fileHash"), doc.get("latitude"), doc.get("longitude"),
+                            doc.get("water_depth_m"), doc.get("operator"), doc.get("created_at") or time.time()
+                        ))
+                    logger.info(f"Successfully seeded {len(seed_data)} documents into local SQLite.")
+        except Exception as seed_err:
+            logger.warning(f"Document auto-seed warning: {seed_err}")
+
         conn.commit()
 
 _init_local_db()

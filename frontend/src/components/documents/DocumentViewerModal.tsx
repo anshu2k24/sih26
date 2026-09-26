@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { updateDocumentRecord, rerunDocumentOcr, type DocumentRecord } from '../../services/ocrApi';
 import { useActiveWell } from '../../context/ActiveWellContext';
+import { getServerUrl } from '../../services/serverConfig';
 
 interface DocumentViewerModalProps {
   isOpen: boolean;
@@ -123,7 +124,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     (document.ocrData?.pageImages ? document.ocrData.pageImages.length : 1) ||
     1;
 
-  const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+  const BACKEND_URL = (import.meta.env.VITE_API_BASE_URL || getServerUrl()).replace(/\/$/, '');
   const getFullUrl = (url?: string) => {
     if (!url) return '';
     if (url.startsWith('http://') || url.startsWith('https://')) return url;

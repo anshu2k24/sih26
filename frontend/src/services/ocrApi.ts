@@ -1,5 +1,10 @@
 // Frontend API client for ORIS Modular OCR, Telemetry & Grounded RAG Assistant
-const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+import { getServerUrl } from './serverConfig';
+
+const getBackendUrl = () => {
+  return (import.meta.env.VITE_API_BASE_URL || getServerUrl()).replace(/\/$/, '');
+};
+const BACKEND_URL = getBackendUrl();
 
 export interface DocumentRecord {
   id: string;
