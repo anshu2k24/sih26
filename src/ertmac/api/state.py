@@ -96,6 +96,9 @@ class ApplicationStateManager:
             existing = self.coords_metadata.get(w_clean, {})
             existing.update(meta)
             self.coords_metadata[w_clean] = existing
+
+    def get_well_state(self, well_id: str) -> Dict[str, Any]:
+        """Returns the current real-time streaming state, latest sensor record, and ML gate info for a well."""
         st = self.stream_client.get_state()
         is_same = (st["well_id"] == well_id)
         is_streaming = st.get("is_streaming", False) and is_same

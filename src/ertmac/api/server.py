@@ -94,6 +94,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def root_probe():
+    return {"status": "ok", "service": "ORIS eRTMAC-NWIS Production API", "version": "3.0.0"}
+
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["System Health"])
+def health_probe():
+    return {"status": "ok", "service": "ORIS eRTMAC-NWIS Production API", "version": "3.0.0"}
+
 from ertmac.nwis.geospatial import GeospatialIntelligence
 from ertmac.nwis.depth_correlation import DepthCorrelationEngine
 from ertmac.auth.rbac import get_current_user, UserSession, Permission, require_permission
@@ -1181,6 +1189,7 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
     if not state_mgr.stream_client.is_streaming:
         state_mgr.send_stream_command("start", well_id=well_id)
 
+    q = None
     try:
         st = state_mgr.get_well_state(well_id)
         await websocket.send_json({
@@ -1217,5 +1226,6 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
     finally:
-        broadcaster.unsubscribe(well_id, q)
+        if q is not None:
+            broadcaster.unsubscribe(well_id, q)
 
