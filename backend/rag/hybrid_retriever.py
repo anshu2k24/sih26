@@ -1,6 +1,10 @@
 import re
 from typing import List, Dict, Any, Optional
-from rank_bm25 import BM25Okapi
+
+try:
+    from rank_bm25 import BM25Okapi
+except ImportError:
+    BM25Okapi = None
 
 from backend.rag.vector_store import ChromaVectorStore, VectorSearchResult
 from backend.rag.chunker import DocumentChunk
@@ -49,7 +53,7 @@ class HybridRetriever:
                     for i in range(len(ids))
                 ]
                 tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
-                if tokenized_corpus:
+                if tokenized_corpus and BM25Okapi is not None:
                     self.bm25 = BM25Okapi(tokenized_corpus)
         except Exception:
             self.corpus_chunks = []
@@ -69,7 +73,7 @@ class HybridRetriever:
         self.corpus_chunks = list(chunk_map.values())
         
         tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
-        if tokenized_corpus:
+        if tokenized_corpus and BM25Okapi is not None:
             self.bm25 = BM25Okapi(tokenized_corpus)
 
     def delete_chunks_by_doc_id(self, doc_id: str):
@@ -77,7 +81,7 @@ class HybridRetriever:
         self.vector_store.delete_chunks_by_doc_id(doc_id)
         self.corpus_chunks = [c for c in self.corpus_chunks if c.metadata.get("doc_id") != doc_id]
         tokenized_corpus = [tokenize(c.text) for c in self.corpus_chunks]
-        if tokenized_corpus:
+        if tokenized_corpus and BM25Okapi is not None:
             self.bm25 = BM25Okapi(tokenized_corpus)
         else:
             self.bm25 = None

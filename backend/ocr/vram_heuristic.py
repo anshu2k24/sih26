@@ -1,5 +1,4 @@
 import psutil
-import torch
 from backend.config import OCR_BATCH_SIZE, OCR_VRAM_GB
 
 class VramBatchHeuristic:
@@ -11,24 +10,33 @@ class VramBatchHeuristic:
 
     @classmethod
     def get_system_vram_info(cls) -> dict:
-        info = {
-            "cuda_available": torch.cuda.is_available(),
-            "device_name": "CPU",
-            "total_vram_gb": 0.0,
-            "free_vram_gb": 0.0,
+        cuda_avail = False
+        device_name = "CPU"
+        total_vram = 0.0
+        free_vram = 0.0
+        try:
+            import torch
+            if torch.cuda.is_available():
+                cuda_avail = True
+                device_name = torch.cuda.get_device_name(0)
+                total = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+                total_vram = round(total, 2)
+                try:
+                    free, _ = torch.cuda.mem_get_info()
+                    free_vram = round(free / (1024 ** 3), 2)
+                except Exception:
+                    free_vram = total_vram
+        except Exception:
+            pass
+
+        return {
+            "cuda_available": cuda_avail,
+            "device_name": device_name,
+            "total_vram_gb": total_vram,
+            "free_vram_gb": free_vram,
             "system_ram_gb": round(psutil.virtual_memory().total / (1024 ** 3), 2),
             "free_ram_gb": round(psutil.virtual_memory().available / (1024 ** 3), 2),
         }
-        if torch.cuda.is_available():
-            info["device_name"] = torch.cuda.get_device_name(0)
-            total = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
-            info["total_vram_gb"] = round(total, 2)
-            try:
-                free, _ = torch.cuda.mem_get_info()
-                info["free_vram_gb"] = round(free / (1024 ** 3), 2)
-            except Exception:
-                info["free_vram_gb"] = info["total_vram_gb"]
-        return info
 
     @classmethod
     def compute_worker_count(cls) -> int:
