@@ -53,16 +53,19 @@ export function useSensorStream(selectedWell: string) {
   // believe we should be actively streaming.
   const lastMessageAtRef = useRef<number>(Date.now());
   const isStreamingRef = useRef<boolean>(false);
+  const samplesReceivedRef = useRef<number>(0);
 
   // Fetch initial REST state and history on well change (no streaming status — that comes from WS onopen)
   const loadInitialState = useCallback(async (wellId: string) => {
     const initialState = await fetchWellState(wellId);
     if (initialState && initialState.well_id === wellId) {
-      setCurrentMd(initialState.current_md);
-      setTvd(initialState.tvd || null);
+      if (samplesReceivedRef.current === 0) {
+        setCurrentMd(initialState.current_md);
+        setTvd(initialState.tvd || null);
+        setSamplesReceived(initialState.samples_received);
+        setLatestSensor(initialState.latest_sensor);
+      }
       setLastTimestamp(initialState.last_timestamp || "N/A");
-      setSamplesReceived(initialState.samples_received);
-      setLatestSensor(initialState.latest_sensor);
       if (typeof initialState.speed === "number" && initialState.speed > 0) {
         setSpeedState(initialState.speed);
       }
@@ -226,6 +229,7 @@ export function useSensorStream(selectedWell: string) {
             if (rec.tvd !== undefined) setTvd(rec.tvd);
             if (rec.timestamp) setLastTimestamp(rec.timestamp);
 
+            samplesReceivedRef.current += 1;
             setSamplesReceived((prev) => prev + 1);
 
             // Append strictly emitted record to history
@@ -452,6 +456,7 @@ export function useSensorStream(selectedWell: string) {
     setLatestSensor(resetRec);
     setCurrentMd(startMd);
     setTvd(Number((startMd * 0.89).toFixed(2)));
+    samplesReceivedRef.current = 0;
     setSamplesReceived(0);
     setHistory([resetRec]);
     setIncidentFeed([]);

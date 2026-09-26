@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import { TopNav } from "./TopNav";
@@ -17,7 +17,7 @@ import { RagChatbotModal } from "../documents/RagChatbotModal";
  * other protected route (which assumes a real session and operator data)
  * still shows a sign-in prompt in place of its content until logged in.
  *
- * Also hosts the persistent Live Telemetry Widget and ORIS Grounded RAG AI Assistant across all pages.
+ * Also hosts the persistent Live Telemetry Widget and ORIS Grounded RAG AI Assistant (for authenticated operators).
  */
 export const AppLayout: React.FC = () => {
   const { status } = useAuth();
@@ -25,6 +25,13 @@ export const AppLayout: React.FC = () => {
   const navigate = useNavigate();
   const isPublicRoute = location.pathname === "/dashboard" || location.pathname === "/";
   const [isChatOpen, setIsChatOpen] = useState(false);
+
+  // Close chatbot immediately if session is logged out / unauthenticated
+  useEffect(() => {
+    if (status !== "authenticated") {
+      setIsChatOpen(false);
+    }
+  }, [status]);
 
   if (status === "initializing") {
     return (
@@ -63,19 +70,22 @@ export const AppLayout: React.FC = () => {
       </main>
       <Footer />
 
-      {/* Global Live Telemetry Feed & Grounded RAG Chatbot Modal across all pages */}
+      {/* Global Live Telemetry Feed (Live well-id/depth) & Grounded RAG Chatbot Modal (Authenticated only) */}
       <LiveTelemetryWidget
         onOpenChatbot={() => setIsChatOpen(true)}
         isChatOpen={isChatOpen}
+        showChatbot={status === "authenticated"}
       />
-      <RagChatbotModal
-        isOpen={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
-        onViewDocFromCitation={(docId) => {
-          setIsChatOpen(false);
-          navigate("/documents", { state: { openDocId: docId } });
-        }}
-      />
+      {status === "authenticated" && (
+        <RagChatbotModal
+          isOpen={isChatOpen}
+          onClose={() => setIsChatOpen(false)}
+          onViewDocFromCitation={(docId) => {
+            setIsChatOpen(false);
+            navigate("/documents", { state: { openDocId: docId } });
+          }}
+        />
+      )}
     </div>
   );
 };

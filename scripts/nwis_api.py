@@ -106,9 +106,11 @@ class NWISHistoricalAPI:
                 logger.info("Historical events table not populated in Supabase (using verified CSV dataset).")
                 return None
 
-            rows = res.data
+            rows = res.data if isinstance(res.data, list) else []
             mapped_rows = []
             for r in rows:
+                if not isinstance(r, dict):
+                    continue
                 mapped_rows.append({
                     "event_episode_id": r.get("id", ""),
                     "event_type": r.get("event_type", "Unknown"),
@@ -134,10 +136,13 @@ class NWISHistoricalAPI:
             logger.info(f"Supabase historical events unavailable (will use verified CSV fallback): {e}")
             return None
         
-    def get_intelligence_by_depth(self, active_well_id: str, current_md: float, radius: float = 100.0, event_type: str = None, organization_id: str = None, **kwargs):
+    def get_intelligence_by_depth(self, active_well_id: str, current_md: float, radius: float = 100.0, event_type: Optional[str] = None, organization_id: Optional[str] = None, **kwargs):
         """
         Retrieves historical offset intelligence around a specific active well and depth.
         """
+        if self.df_events is None or len(self.df_events) == 0:
+            return {"count": 0, "nearby_events": [], "statistics": {}, "relevant_wells": [], "risk_summary": {}, "historical_mitigations": []}
+
         # Filter out the active well itself (only look at offset/historical wells)
         df_offsets = self.df_events[self.df_events['wellbore_id'] != active_well_id].copy()
         if organization_id and 'organization_id' in df_offsets.columns:
@@ -208,11 +213,22 @@ class NWISHistoricalAPI:
             "provenance": "All evidence extracted deterministically from Equinor Volve verified DDR semantic audit. No generative AI claims used."
         }
 
-    def get_well_full_intelligence(self, target_well_id: str, organization_id: str = None, **kwargs) -> dict:
+    def get_well_full_intelligence(self, target_well_id: str, organization_id: Optional[str] = None, **kwargs) -> dict:
         """
         Retrieves all historical verified DDR event episodes for a specific wellbore.
         Handles normalized matching (e.g. '15/9-F-14' matches 'NO 15/9-F-14').
         """
+        if self.df_events is None or len(self.df_events) == 0:
+            return {
+                "well_id": target_well_id,
+                "wellbore_id": target_well_id,
+                "total_events": 0,
+                "total_verified_events": 0,
+                "event_counts": {},
+                "events": [],
+                "provenance": "All evidence extracted deterministically from Equinor Volve verified DDR semantic audit. No generative AI claims used."
+            }
+
         clean_target = target_well_id.replace("NO ", "").strip()
         
         # Match where normalized wellbore_id or well_id matches clean_target
@@ -256,23 +272,26 @@ class NWISHistoricalAPI:
 
     def search_knowledge(
         self,
-        q: str = None,
-        well_id: str = None,
-        event_type: str = None,
-        domain: str = None,
-        document_source: str = None,
-        min_md: float = None,
-        max_md: float = None,
+        q: Optional[str] = None,
+        well_id: Optional[str] = None,
+        event_type: Optional[str] = None,
+        domain: Optional[str] = None,
+        document_source: Optional[str] = None,
+        min_md: Optional[float] = None,
+        max_md: Optional[float] = None,
         sort_by: str = "depth_asc",
         limit: int = 50,
         offset: int = 0,
-        organization_id: str = None,
+        organization_id: Optional[str] = None,
         **kwargs
     ) -> dict:
         """
         Searches historical verified DDR drilling knowledge using real repository records.
         Supports deterministic text search, well filtering, event type, domain, document source, depth bounds, and sorting.
         """
+        if self.df_events is None or len(self.df_events) == 0:
+            return {"total": 0, "count": 0, "results": [], "query": q}
+
         df = self.df_events.copy()
         if organization_id and 'organization_id' in df.columns:
             df = df[df['organization_id'] == organization_id]

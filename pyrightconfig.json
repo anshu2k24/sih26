@@ -1,0 +1,13 @@
+{
+  "include": [
+    ".",
+    "src",
+    "backend",
+    "scripts"
+  ],
+  "extraPaths": [
+    ".",
+    "src",
+    "scripts"
+  ]
+}

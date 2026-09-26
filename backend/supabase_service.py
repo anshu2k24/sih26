@@ -12,7 +12,7 @@ import xml.sax.saxutils
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
-_db_write_lock = threading.Lock()
+_db_write_lock = threading.RLock()
 
 from backend.config import (
     SUPABASE_URL,
@@ -559,10 +559,79 @@ def insert_document_record(record: Dict[str, Any]) -> Dict[str, Any]:
                 "source": "Document OCR"
             })
 
+        # 2. Live Supabase PostgreSQL Persistence
+        if supabase_client and not _supabase_offline:
+            try:
+                supabase_client.table("documents").upsert({
+                    "id": new_doc["id"],
+                    "slNo": new_doc["slNo"],
+                    "wellId": new_doc["wellId"],
+                    "location": new_doc["location"],
+                    "uploadedAt": new_doc["uploadedAt"],
+                    "status": new_doc["status"],
+                    "remarks": new_doc["remarks"],
+                    "depth": new_doc["depth"],
+                    "date": new_doc["date"],
+                    "solution": new_doc["solution"],
+                    "fileType": new_doc["fileType"],
+                    "fileName": new_doc["fileName"],
+                    "fileSize": new_doc["fileSize"],
+                    "fileUrl": new_doc["fileUrl"],
+                    "confidence": new_doc["confidence"],
+                    "ocrData": new_doc["ocrData"],
+                    "fileHash": new_doc.get("fileHash")
+                }).execute()
+            except Exception as e:
+                logger.warning(f"Supabase document upsert skipped: {e}")
+
         return new_doc
 
 def fetch_all_documents() -> List[Dict[str, Any]]:
-    """Fetches all indexed telemetry documents from local SQLite with strict deduplication."""
+    """
+    Fetches all indexed telemetry documents directly from Supabase DB (with local SQLite sync fallback).
+    Ensures everything comes reliably from the database.
+    """
+    global _supabase_offline
+
+    if supabase_client and not _supabase_offline:
+        try:
+            res = supabase_client.table("documents").select("*").order("created_at", desc=False).execute()
+            if res.data and len(res.data) > 0:
+                with _db_write_lock:
+                    with _get_sqlite_conn() as conn:
+                        for idx, s_doc in enumerate(res.data):
+                            doc_id = str(s_doc.get("id") or f"doc_{idx+1}")
+                            sl_no = s_doc.get("slNo") or (idx + 1)
+                            well_id = s_doc.get("wellId") or (s_doc.get("source_metadata") or {}).get("wellId") or "UNKNOWN-WELL"
+                            loc = s_doc.get("location") or "Offshore Basin"
+                            uploaded_at = s_doc.get("uploadedAt") or s_doc.get("created_at") or time.strftime("%b %d, %Y %I:%M %p")
+                            status = s_doc.get("status") or s_doc.get("verification_status") or "Approved"
+                            remarks = s_doc.get("remarks") or ""
+                            depth = s_doc.get("depth") or (s_doc.get("source_metadata") or {}).get("depth") or "3000 m"
+                            date_val = s_doc.get("date") or time.strftime("%Y-%m-%d")
+                            solution = s_doc.get("solution") or "Operations normal"
+                            file_type = s_doc.get("fileType") or s_doc.get("document_type") or "PDF"
+                            file_name = s_doc.get("fileName") or s_doc.get("filename") or "Report.pdf"
+                            file_size = s_doc.get("fileSize") or "1.2 MB"
+                            file_url = s_doc.get("fileUrl") or s_doc.get("storage_path") or ""
+                            conf = float(s_doc.get("confidence") or 0.95)
+                            ocr_data = s_doc.get("ocrData") or {}
+                            ocr_json = json.dumps(ocr_data) if isinstance(ocr_data, dict) else str(ocr_data or "{}")
+
+                            conn.execute("""
+                                INSERT OR REPLACE INTO documents 
+                                (id, slNo, wellId, location, uploadedAt, status, remarks, depth, date, solution, fileType, fileName, fileSize, fileUrl, confidence, ocrData, fileHash, latitude, longitude, water_depth_m, operator, created_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """, (
+                                doc_id, sl_no, well_id, loc, uploaded_at, status, remarks, depth,
+                                date_val, solution, file_type, file_name, file_size, file_url, conf,
+                                ocr_json, s_doc.get("fileHash"), s_doc.get("latitude"), s_doc.get("longitude"),
+                                s_doc.get("water_depth_m"), s_doc.get("operator"), time.time()
+                            ))
+                        conn.commit()
+        except Exception as e:
+            logger.warning(f"Supabase fetch_all_documents query error: {e}")
+
     with _get_sqlite_conn() as conn:
         rows = conn.execute("SELECT * FROM documents ORDER BY slNo ASC, created_at ASC").fetchall()
         docs = []
@@ -580,7 +649,8 @@ def fetch_all_documents() -> List[Dict[str, Any]]:
                 seen_ids.add(doc_id)
             if d.get("ocrData"):
                 try:
-                    d["ocrData"] = json.loads(d["ocrData"])
+                    if isinstance(d["ocrData"], str):
+                        d["ocrData"] = json.loads(d["ocrData"])
                 except Exception:
                     pass
             docs.append(d)
@@ -591,7 +661,7 @@ def fetch_all_documents() -> List[Dict[str, Any]]:
         return docs
 
 def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Updates verified telemetry parameters in dedicated store."""
+    """Updates verified telemetry parameters in local DB and Supabase PostgreSQL."""
     fields = dict(fields)
     if "well_name" in fields and ("wellId" not in fields or not fields.get("wellId")):
         fields["wellId"] = fields["well_name"]
@@ -654,14 +724,28 @@ def update_document(doc_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, A
                     "last_timestamp": doc.get("uploadedAt") or doc.get("date"),
                     "source": "Document OCR"
                 })
+
+            if supabase_client and not _supabase_offline:
+                try:
+                    supabase_client.table("documents").update(fields).eq("id", doc_id).execute()
+                except Exception as e:
+                    logger.warning(f"Supabase update error: {e}")
+
             return doc
     return None
 
 def delete_document(doc_id: str) -> bool:
-    """Deletes document record from dedicated store."""
+    """Deletes document record from local DB and Supabase PostgreSQL."""
     with _get_sqlite_conn() as conn:
         conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
         conn.commit()
+
+    if supabase_client and not _supabase_offline:
+        try:
+            supabase_client.table("documents").delete().eq("id", doc_id).execute()
+        except Exception as e:
+            logger.warning(f"Supabase delete error: {e}")
+
     return True
 
 def safe_xml_text(val: Any) -> str:

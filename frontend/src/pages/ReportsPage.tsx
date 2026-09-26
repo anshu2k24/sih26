@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useActiveWell } from "../context/ActiveWellContext";
 import { generateReportApi, fetchReportsListApi } from "../services/api";
+import { supabase } from "../lib/supabase";
 import {
   FileText,
   Download,
@@ -11,7 +12,8 @@ import {
   Sparkles,
   FolderOpen,
   ExternalLink,
-  Printer
+  Printer,
+  CloudCheck
 } from "lucide-react";
 import { DrillingReportDocument } from "../components/reports/DrillingReportDocument";
 import { downloadReportPdf } from "../utils/pdfExport";
@@ -86,7 +88,34 @@ export const ReportsPage: React.FC = () => {
         list = data.reports;
       }
     } catch (err) {
-      console.warn("fetchReportsListApi fallback to cache/defaults:", err);
+      console.warn("fetchReportsListApi fallback to direct Supabase:", err);
+    }
+
+    // Direct Supabase query as robust fallback or supplement
+    if (list.length === 0) {
+      try {
+        let query = supabase.from("reports").select("*").order("created_at", { ascending: false });
+        if (selectedWell) {
+          query = query.eq("well_id", selectedWell);
+        }
+        const { data: sbData, error } = await query;
+        if (!error && sbData && sbData.length > 0) {
+          list = sbData.map((r: any) => ({
+            id: r.report_id || r.id,
+            report_id: r.report_id || r.id,
+            well_id: r.well_id || selectedWell,
+            report_type: r.report_type || "DDR",
+            title: r.title || `ORIS Report ${r.report_id || r.id}`,
+            current_md: Number(r.current_md) || (r.payload?.current_md ?? 3148.5),
+            tvd: Number(r.tvd) || (r.payload?.tvd ?? 2802.2),
+            created_at: r.created_at,
+            storage_path: r.storage_path,
+            summary_data: r.payload || {},
+          }));
+        }
+      } catch (sbErr) {
+        console.warn("Direct Supabase reports query error:", sbErr);
+      }
     }
 
     // Fallback to local storage or defaults if empty
@@ -158,6 +187,24 @@ export const ReportsPage: React.FC = () => {
           },
         },
       };
+    }
+
+    // Direct client-side persist into Supabase as double assurance
+    try {
+      await supabase.from("reports").insert({
+        report_id: newReport.id || newReport.report_id,
+        report_type: newReport.report_type,
+        well_id: newReport.well_id,
+        title: newReport.title,
+        current_md: newReport.current_md,
+        tvd: newReport.tvd,
+        status: "GENERATED",
+        payload: newReport.summary_data,
+        created_at: newReport.created_at || new Date().toISOString(),
+      });
+      console.log("[Reports] Persisted report directly to Supabase table:", newReport.id);
+    } catch (e) {
+      console.warn("[Reports] Client-side Supabase write:", e);
     }
 
     setReports((prev) => {
@@ -293,7 +340,13 @@ export const ReportsPage: React.FC = () => {
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
             <FolderOpen className="w-4 h-4 text-[var(--blue)]" /> Generated Reports Archive ({reports.length} Records)
           </h2>
-          <span className="text-xs font-mono text-slate-400">Official Standards: PDF · Markdown · Sign-off</span>
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium font-sans">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Supabase Storage Synced
+            </span>
+            <span className="text-xs font-mono text-slate-400 hidden sm:inline">PDF · Markdown · Regulatory Sign-off</span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">

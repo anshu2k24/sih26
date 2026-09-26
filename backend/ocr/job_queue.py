@@ -109,17 +109,19 @@ class BatchJobQueue:
         file_name: str,
         file_bytes: bytes,
         doc_type: str = "ddr",
-        job: Optional[IngestionJob] = None
+        job: Optional[IngestionJob] = None,
+        force_rerun: bool = False
     ) -> Optional[Dict[str, Any]]:
         # 1. Deduplication check: If this file was already ingested, return existing record immediately
-        existing = get_existing_document(file_name)
-        if existing:
-            logger.info(f"File '{file_name}' already parsed (id: {existing.get('id')}). Returning existing record.")
-            existing["_already_exists"] = True
-            existing["message"] = f"File '{file_name}' has already been added and parsed."
-            if job:
-                job.documents_completed.append(existing)
-            return existing
+        if not force_rerun:
+            existing = get_existing_document(file_name)
+            if existing:
+                logger.info(f"File '{file_name}' already parsed (id: {existing.get('id')}). Returning existing record.")
+                existing["_already_exists"] = True
+                existing["message"] = f"File '{file_name}' has already been added and parsed."
+                if job:
+                    job.documents_completed.append(existing)
+                return existing
 
         doc_id = f"doc_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}"
         assigned_sl = None
@@ -248,7 +250,8 @@ class BatchJobQueue:
         self,
         job_id: str,
         files_data: List[tuple[str, bytes]],
-        doc_type: str = "ddr"
+        doc_type: str = "ddr",
+        force_rerun: bool = False
     ) -> List[Dict[str, Any]]:
         """
         Synchronous / In-process page execution helper for immediate uploads.
@@ -261,7 +264,7 @@ class BatchJobQueue:
         completed_documents = []
         if len(files_data) > 1:
             futures = [
-                self._executor.submit(self._process_single_file_task, job_id, fname, fbytes, doc_type, job)
+                self._executor.submit(self._process_single_file_task, job_id, fname, fbytes, doc_type, job, force_rerun)
                 for fname, fbytes in files_data
             ]
             for f in futures:
@@ -274,7 +277,7 @@ class BatchJobQueue:
         elif len(files_data) == 1:
             fname, fbytes = files_data[0]
             try:
-                res = self._process_single_file_task(job_id, fname, fbytes, doc_type, job)
+                res = self._process_single_file_task(job_id, fname, fbytes, doc_type, job, force_rerun)
                 if res is not None:
                     completed_documents.append(res)
             except Exception as err:

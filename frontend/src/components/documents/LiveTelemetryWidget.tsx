@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
 import { Bot, Wifi, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import { useActiveWell } from '../../context/ActiveWellContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface LiveTelemetryWidgetProps {
   onOpenChatbot: () => void;
   isChatOpen: boolean;
+  showChatbot?: boolean;
 }
 
-export const LiveTelemetryWidget: React.FC<LiveTelemetryWidgetProps> = ({ onOpenChatbot, isChatOpen }) => {
+export const LiveTelemetryWidget: React.FC<LiveTelemetryWidgetProps> = ({
+  onOpenChatbot,
+  isChatOpen,
+  showChatbot,
+}) => {
   const [isMinimized, setIsMinimized] = useState(false);
   const { selectedWell, currentMd, status, isStreaming, latestSensor } = useActiveWell();
+  const { status: authStatus } = useAuth();
+  const isChatbotVisible = showChatbot !== undefined ? showChatbot : authStatus === 'authenticated';
 
   const isLive = isStreaming || status === "LIVE";
   const displayWellId = selectedWell || "15/9-F-15";
@@ -84,17 +92,19 @@ export const LiveTelemetryWidget: React.FC<LiveTelemetryWidgetProps> = ({ onOpen
         )}
       </div>
 
-      {/* Floating Bot Icon (Clickable to open RAG Chatbot Modal) */}
-      <button
-        type="button"
-        className={`floating-bot-btn ${isChatOpen ? 'active' : ''}`}
-        onClick={onOpenChatbot}
-        aria-label="Open ORIS Gemini RAG Chatbot"
-        title="Chat with ORIS AI Assistant"
-      >
-        <Bot size={20} className="bot-svg" />
-        <span className="bot-ring-pulse"></span>
-      </button>
+      {/* Floating Bot Icon (Clickable to open RAG Chatbot Modal) - Only rendered for authenticated operators */}
+      {isChatbotVisible && (
+        <button
+          type="button"
+          className={`floating-bot-btn ${isChatOpen ? 'active' : ''}`}
+          onClick={onOpenChatbot}
+          aria-label="Open ORIS Gemini RAG Chatbot"
+          title="Chat with ORIS AI Assistant"
+        >
+          <Bot size={20} className="bot-svg" />
+          <span className="bot-ring-pulse"></span>
+        </button>
+      )}
     </div>
   );
 };

@@ -35,32 +35,31 @@ class LLMClient:
         self.endpoint = endpoint.rstrip("/") if endpoint else "http://localhost:8000/v1"
 
     def generate(self, system_prompt: str, user_prompt: str) -> Optional[str]:
-        if self.provider == "gemini" and self.api_key:
+        # 1. Primary Gemini execution if key is available
+        if (self.provider == "gemini" or self.api_key.startswith("AIza")) and self.api_key:
             res = self._call_gemini(system_prompt, user_prompt)
             if res:
                 return res
-        elif self.provider == "openai" and self.api_key:
+
+        # 2. OpenAI Official API
+        if self.provider == "openai" and self.api_key:
             res = self._call_openai(system_prompt, user_prompt)
             if res:
                 return res
-        elif self.provider == "local" or self.provider == "ollama":
+
+        # 3. Local endpoint (Ollama / vLLM) only if not pointing to our own port 8000
+        if self.provider in ["local", "ollama"] and self.endpoint and ":8000" not in self.endpoint:
             res = self._call_openai_compatible(system_prompt, user_prompt)
             if res:
                 return res
-            # Fallback to Gemini if local vLLM/Ollama is not running but Gemini API key is configured
-            if self.api_key:
-                gemini_res = self._call_gemini(system_prompt, user_prompt)
-                if gemini_res:
-                    return gemini_res
-        
-        # Fallback to Gemini if API key is present
-        if self.api_key:
-            gemini_res = self._call_gemini(system_prompt, user_prompt)
-            if gemini_res:
-                return gemini_res
 
-        # Fallback to local endpoint if reachable
-        return self._call_openai_compatible(system_prompt, user_prompt)
+        # 4. Final attempt with Gemini
+        if self.api_key:
+            res = self._call_gemini(system_prompt, user_prompt)
+            if res:
+                return res
+
+        return None
 
     def _call_openai_compatible(self, system_prompt: str, user_prompt: str) -> Optional[str]:
         url = f"{self.endpoint}/chat/completions"

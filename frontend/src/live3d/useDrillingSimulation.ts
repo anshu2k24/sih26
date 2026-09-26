@@ -276,6 +276,8 @@ export function useDrillingSimulation(): DrillingSim {
 
   const progress = Math.min(1, telemetry.currentDepth / TARGET_DEPTH);
 
+  const lastActiveRiskKeyRef = useRef<string | null>(null);
+
   // Active risk: either customAlertRisk or approaching historical risk
   const activeRisk = useMemo<ApproachingRisk | null>(() => {
     if (customAlertRisk) return customAlertRisk;
@@ -285,12 +287,37 @@ export function useDrillingSimulation(): DrillingSim {
       const key = riskKey(risk);
       if (addressedIds.has(key) || ignoredIds.has(key)) continue;
       const distance = risk.depth - d;
-      if (distance < 0 || distance > RISK_WARNING_DISTANCE) continue;
-      const proximity = 1 - distance / RISK_WARNING_DISTANCE;
-      if (!best || distance < best.distance) best = { risk, distance, proximity };
+      // Alert when approaching within RISK_WARNING_DISTANCE (500m)
+      // AND remain active while drilling through the hazard zone (up to 40m past risk depth)
+      if (distance < -40 || distance > RISK_WARNING_DISTANCE) continue;
+      const proximity = Math.max(0, Math.min(1, 1 - Math.max(0, distance) / RISK_WARNING_DISTANCE));
+      if (!best || Math.abs(distance) < Math.abs(best.distance)) {
+        best = { risk, distance: Math.max(0, distance), proximity };
+      }
     }
     return best;
   }, [customAlertRisk, telemetry.currentDepth, addressedIds, ignoredIds]);
+
+  // Dispatch toast notification whenever a new active risk zone is entered
+  useEffect(() => {
+    if (activeRisk) {
+      const key = riskKey(activeRisk.risk);
+      if (lastActiveRiskKeyRef.current !== key) {
+        lastActiveRiskKeyRef.current = key;
+        window.dispatchEvent(
+          new CustomEvent("ertmac:toast", {
+            detail: {
+              severity: activeRisk.risk.severity === "critical" ? "CRITICAL" : "HIGH",
+              title: `⚠ Approaching Risk: ${activeRisk.risk.label}`,
+              description: `${activeRisk.risk.problem || activeRisk.risk.notes || ""} (${Math.round(activeRisk.distance)}m ahead)`,
+            },
+          })
+        );
+      }
+    } else {
+      lastActiveRiskKeyRef.current = null;
+    }
+  }, [activeRisk]);
 
   return {
     telemetry, depthRef, speedRef, playing: isStreaming, speed, progress,

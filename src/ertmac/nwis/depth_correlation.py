@@ -103,3 +103,28 @@ class DepthCorrelationEngine:
             "disclaimer": DISCLAIMER_TEXT,
             "provenance": "Deterministically correlated from Equinor Volve verified DDR semantic audit and surface coordinates."
         }
+
+    def correlate_depth(
+        self,
+        well_id: str,
+        current_md: float,
+        radius_m: float = 100.0,
+        organization_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Alias for evaluate_historical_proximity returning nearby_events format."""
+        res = self.evaluate_historical_proximity(
+            active_well_id=well_id,
+            current_md=current_md,
+            radius_km=max(0.5, radius_m / 1000.0),
+            depth_window_m=100.0,
+            organization_id=organization_id
+        )
+        matches = res.get("matches", [])
+        return {
+            "active_well": well_id,
+            "current_md": current_md,
+            "radius_m": radius_m,
+            "count": len(matches),
+            "nearby_events": matches
+        }
+
