@@ -41,6 +41,7 @@ export const AddReportModal: React.FC<AddReportModalProps> = ({
     pagesFailed: 0,
     queueDepth: 0,
   });
+  const [engineMode, setEngineMode] = useState<'auto' | 'tesseract' | 'model'>('tesseract');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
@@ -91,9 +92,13 @@ export const AddReportModal: React.FC<AddReportModalProps> = ({
     try {
       if (activeTab === 'single') {
         const file = selectedFiles[0];
-        const result = await parseDocumentWithOcr(file, (progress) => {
-          setProgressState(progress);
-        });
+        const result = await parseDocumentWithOcr(
+          file,
+          (progress) => {
+            setProgressState(progress);
+          },
+          engineMode
+        );
         setParsedResult(result);
         const pagesCount = result.ocrData?.pages || 1;
         setBatchStats({
@@ -105,13 +110,17 @@ export const AddReportModal: React.FC<AddReportModalProps> = ({
         onDocumentAdded(result);
       } else {
         // Bulk parsing
-        const results = await parseBulkZipOrFiles(selectedFiles, (batchProgress) => {
-          setProgressState({
-            stage: 'bulk',
-            progress: batchProgress.percentage,
-            message: `Processed ${batchProgress.index}/${batchProgress.total} documents...`,
-          });
-        });
+        const results = await parseBulkZipOrFiles(
+          selectedFiles,
+          (batchProgress) => {
+            setProgressState({
+              stage: 'bulk',
+              progress: batchProgress.percentage,
+              message: `Processed ${batchProgress.index}/${batchProgress.total} documents...`,
+            });
+          },
+          engineMode
+        );
         const totalPages = results.reduce((acc, d) => acc + (d.ocrData?.pages || 1), 0);
         setBatchStats({
           pagesProcessed: totalPages,
@@ -186,6 +195,65 @@ export const AddReportModal: React.FC<AddReportModalProps> = ({
 
         {/* Modal Body */}
         <div className="modal-body">
+          {/* Engine Selector */}
+          <div className="mb-4 bg-zinc-50 border border-zinc-200 rounded-lg p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-zinc-700 flex items-center gap-1.5">
+                <Cpu size={14} className="text-blue-600" />
+                OCR Engine Mode
+              </span>
+              <span className="text-[11px] text-zinc-500 font-medium">Automatic backup failover enabled</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                className={`flex flex-col items-center justify-center p-2 rounded-md border text-xs transition cursor-pointer ${
+                  engineMode === 'tesseract'
+                    ? 'border-blue-600 bg-blue-50/70 text-blue-900 font-semibold shadow-xs'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                }`}
+                onClick={() => setEngineMode('tesseract')}
+              >
+                <div className="flex items-center gap-1 font-medium">
+                  <Zap size={13} className={engineMode === 'tesseract' ? 'text-blue-600' : 'text-zinc-400'} />
+                  <span>Tesseract (Fast)</span>
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5">High Speed · Model backup</span>
+              </button>
+
+              <button
+                type="button"
+                className={`flex flex-col items-center justify-center p-2 rounded-md border text-xs transition cursor-pointer ${
+                  engineMode === 'model'
+                    ? 'border-blue-600 bg-blue-50/70 text-blue-900 font-semibold shadow-xs'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                }`}
+                onClick={() => setEngineMode('model')}
+              >
+                <div className="flex items-center gap-1 font-medium">
+                  <Sparkles size={13} className={engineMode === 'model' ? 'text-blue-600' : 'text-zinc-400'} />
+                  <span>Vision Model</span>
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5">Neural VLM · Tesseract backup</span>
+              </button>
+
+              <button
+                type="button"
+                className={`flex flex-col items-center justify-center p-2 rounded-md border text-xs transition cursor-pointer ${
+                  engineMode === 'auto'
+                    ? 'border-blue-600 bg-blue-50/70 text-blue-900 font-semibold shadow-xs'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                }`}
+                onClick={() => setEngineMode('auto')}
+              >
+                <div className="flex items-center gap-1 font-medium">
+                  <Activity size={13} className={engineMode === 'auto' ? 'text-blue-600' : 'text-zinc-400'} />
+                  <span>Auto Adaptive</span>
+                </div>
+                <span className="text-[10px] text-zinc-500 mt-0.5">Dual-Engine Dynamic</span>
+              </button>
+            </div>
+          </div>
           {/* Dropzone */}
           <div
             className={`dropzone-container ${isDragging ? 'dragging' : ''} ${selectedFiles.length > 0 ? 'has-files' : ''}`}

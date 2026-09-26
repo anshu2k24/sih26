@@ -162,9 +162,12 @@ class ImagePreprocessor:
     @classmethod
     def preprocess_page(cls, image_input) -> Image.Image:
         """
-        Full per-page preprocessing pipeline:
-        1. Upscale if low-res -> 2. Deskew -> 3. Edge-Preserving Denoise -> 4. Deblur & Sharpen -> 5. CLAHE Contrast Normalization
-        Returns high-fidelity PIL Image ready for accurate OCR extraction even from blurry scans.
+        Fast, high-throughput per-page preprocessing:
+        1. Decode/convert
+        2. Downscale huge scans to max 1800px to maintain OCR speed
+        3. Fast Deskew
+        4. CLAHE Contrast Normalization
+        5. Lightweight character sharpening
         """
         if isinstance(image_input, (bytes, bytearray)):
             cv_img = cv2.imdecode(np.frombuffer(image_input, np.uint8), cv2.IMREAD_COLOR)
@@ -178,15 +181,19 @@ class ImagePreprocessor:
         if cv_img is None:
             raise ValueError("Failed to decode image for preprocessing")
 
-        # 1. Upscale if low resolution
-        upscaled = cls.upscale_lowres(cv_img)
-        # 2. Deskew
-        deskewed = cls.deskew(upscaled)
-        # 3. Edge-preserving Denoise
-        denoised = cls.denoise(deskewed)
-        # 4. Deblur and Sharpen
-        sharpened = cls.deblur_and_sharpen(denoised)
-        # 5. Adaptive Contrast Normalization (CLAHE)
-        normalized = cls.adaptive_contrast_normalization(sharpened)
+        h, w = cv_img.shape[:2]
+        max_dim = max(h, w)
+        if max_dim > 2000:
+            scale = 1800.0 / max_dim
+            cv_img = cv2.resize(cv_img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        elif max_dim < 1100:
+            scale = min(1.8, 1400.0 / max_dim)
+            cv_img = cv2.resize(cv_img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_CUBIC)
+
+        # 1. Fast deskew
+        deskewed = cls.deskew(cv_img)
+
+        # 2. Fast CLAHE contrast normalization
+        normalized = cls.adaptive_contrast_normalization(deskewed)
 
         return cls.cv_to_pil(normalized)

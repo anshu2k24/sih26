@@ -8,7 +8,7 @@ import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Any, List, Optional, Callable
-
+# pyrefly: ignore [missing-import]
 from backend.config import UPLOADS_DIR
 from backend.supabase_service import get_existing_document, upload_file_to_supabase
 from backend.ocr.manifest import PageManifest
@@ -16,6 +16,7 @@ from backend.ocr.ocr_engines import DualEngineOCRManager
 from backend.ocr.page_splitter import PageSplitter, PageData
 from backend.ocr.schema_parser import SchemaParser
 from backend.ocr.vram_heuristic import VramBatchHeuristic
+# pyrefly: ignore [missing-import]
 
 
 logger = logging.getLogger(__name__)
@@ -110,6 +111,7 @@ class BatchJobQueue:
         file_bytes: bytes,
         doc_type: str = "ddr",
         job: Optional[IngestionJob] = None,
+        engine_mode: str = "auto",
         force_rerun: bool = False
     ) -> Optional[Dict[str, Any]]:
         # 1. Deduplication check: If this file was already ingested, return existing record immediately
@@ -134,7 +136,7 @@ class BatchJobQueue:
         except Exception as e:
             logger.error(f"Failed to persist original file {file_name}: {e}")
 
-        # Upload original file to Supabase storage bucket
+        # Upload original file to Supabase storage bucket asynchronously so parsing starts immediately
         ext_lower = file_name.split(".")[-1].lower() if "." in file_name else "pdf"
         content_type_map = {
             "pdf": "application/pdf",
@@ -145,8 +147,15 @@ class BatchJobQueue:
             "tiff": "image/tiff"
         }
         ctype = content_type_map.get(ext_lower, "application/octet-stream")
-        up_res = upload_file_to_supabase(file_bytes, file_name, ctype)
-        file_url = up_res.get("public_url") or f"/api/files/{doc_id}/{file_name}"
+        file_url = f"/api/files/{doc_id}/{file_name}"
+        try:
+            threading.Thread(
+                target=upload_file_to_supabase,
+                args=(file_bytes, file_name, ctype),
+                daemon=True
+            ).start()
+        except Exception:
+            pass
 
         # 2. Page Splitting & Preprocessing
         pages = PageSplitter.split_document(
@@ -162,25 +171,37 @@ class BatchJobQueue:
             logger.warning(f"No pages could be extracted from {file_name}")
             return None
 
-        # 3. Save page images & upload to Supabase storage for high-fidelity viewer
+        # 3. Save page images locally immediately; dispatch cloud uploads asynchronously
         page_image_urls = []
+        page_upload_payloads = []
         for p in pages:
             page_img_filename = f"page_{p.page_number}.jpg"
             rgb_img = p.image.convert("RGB") if p.image.mode != "RGB" else p.image
             try:
-                rgb_img.save(doc_dir / page_img_filename, format="JPEG", quality=85)
+                rgb_img.save(doc_dir / page_img_filename, format="JPEG", quality=80)
             except Exception as err:
                 logger.warning(f"Could not save local page image {page_img_filename}: {err}")
             
+            # Fast local URL first so client never waits on cloud round-trip
+            local_page_url = f"/api/files/{doc_id}/{page_img_filename}"
+            page_image_urls.append(local_page_url)
+            
             try:
                 buf = io.BytesIO()
-                rgb_img.save(buf, format="JPEG", quality=85)
-                buf.seek(0)
-                img_up = upload_file_to_supabase(buf.read(), f"{doc_id}_{page_img_filename}", "image/jpeg")
-                page_img_url = img_up.get("public_url") or f"/api/files/{doc_id}/{page_img_filename}"
-            except Exception as err:
-                page_img_url = f"/api/files/{doc_id}/{page_img_filename}"
-            page_image_urls.append(page_img_url)
+                rgb_img.save(buf, format="JPEG", quality=80)
+                page_upload_payloads.append((buf.getvalue(), f"{doc_id}_{page_img_filename}", "image/jpeg"))
+            except Exception:
+                pass
+
+        # Background upload of page images to cloud bucket without blocking parsing
+        if page_upload_payloads:
+            def _bg_upload_pages(payloads):
+                for p_bytes, p_name, p_type in payloads:
+                    try:
+                        upload_file_to_supabase(p_bytes, p_name, p_type)
+                    except Exception:
+                        pass
+            threading.Thread(target=_bg_upload_pages, args=(page_upload_payloads,), daemon=True).start()
 
         # 4. Register pages in manifest in single batched transaction
         self.manifest.register_pages_batch(job_id, doc_id, file_name, pages)
@@ -200,7 +221,8 @@ class BatchJobQueue:
                 res = self.ocr_manager.process_page_with_escalation(
                     p,
                     doc_type=doc_type,
-                    file_name=file_name
+                    file_name=file_name,
+                    engine_mode=engine_mode
                 )
                 st = "escalated" if res["escalated"] else "done"
                 self.manifest.update_page_status(
@@ -251,6 +273,7 @@ class BatchJobQueue:
         job_id: str,
         files_data: List[tuple[str, bytes]],
         doc_type: str = "ddr",
+        engine_mode: str = "auto",
         force_rerun: bool = False
     ) -> List[Dict[str, Any]]:
         """
@@ -264,7 +287,7 @@ class BatchJobQueue:
         completed_documents = []
         if len(files_data) > 1:
             futures = [
-                self._executor.submit(self._process_single_file_task, job_id, fname, fbytes, doc_type, job, force_rerun)
+                self._executor.submit(self._process_single_file_task, job_id, fname, fbytes, doc_type, job, engine_mode, force_rerun)
                 for fname, fbytes in files_data
             ]
             for f in futures:
@@ -277,7 +300,7 @@ class BatchJobQueue:
         elif len(files_data) == 1:
             fname, fbytes = files_data[0]
             try:
-                res = self._process_single_file_task(job_id, fname, fbytes, doc_type, job, force_rerun)
+                res = self._process_single_file_task(job_id, fname, fbytes, doc_type, job, engine_mode, force_rerun)
                 if res is not None:
                     completed_documents.append(res)
             except Exception as err:
