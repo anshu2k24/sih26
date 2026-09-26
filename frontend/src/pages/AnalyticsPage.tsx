@@ -219,18 +219,18 @@ export const AnalyticsPage: React.FC = () => {
 
         {/* ── TOP HEADER & CONTROLS TOOLBAR ── */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-          <div>
-            <div className="flex items-center gap-2.5 mb-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 font-mono">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 font-mono whitespace-nowrap">
                 Analytics &amp; Intelligence
               </span>
               <span className="text-slate-300">·</span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                 <span className={`w-2 h-2 rounded-full ${isLive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`}></span>
                 {isLive ? "Live Telemetry (1 Hz)" : "Stream Idle"}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-[30px] font-bold text-[#0b2a4a] tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-[30px] font-bold text-[#0b2a4a] tracking-tight leading-tight whitespace-nowrap">
               Drilling Analytics &amp; Trends
             </h1>
             <p className="text-xs sm:text-[13.5px] text-slate-500 mt-1 max-w-2xl">
@@ -239,13 +239,13 @@ export const AnalyticsPage: React.FC = () => {
           </div>
 
           {/* Controls: Well Selector + Stream Controls */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             {/* Well Selector */}
             <div className="relative">
               <select
                 value={selectedWell}
                 onChange={(e) => setSelectedWell(e.target.value)}
-                className="appearance-none bg-white hover:bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-8 py-2 text-xs font-semibold font-mono text-[#0b2a4a] focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm transition-colors"
+                className="appearance-none bg-white hover:bg-slate-50 border border-slate-200 rounded-lg pl-3 pr-8 py-2 text-xs font-semibold font-mono text-[#0b2a4a] focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm transition-colors w-48 sm:w-56 truncate"
               >
                 {wells.map((w) => (
                   <option key={w.well_id} value={w.well_id}>
@@ -269,7 +269,7 @@ export const AnalyticsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => (isStreaming ? pauseStream() : startStream())}
-              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap ${
                 isStreaming
                   ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
                   : "bg-[#0b2a4a] hover:bg-blue-700 text-white"
