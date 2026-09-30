@@ -47,6 +47,21 @@ html, body {
   padding: 0;
 }
 
+/* Google Website Translator — keep it fully invisible/inert; our own
+   LanguageSwitcher trigger drives it programmatically (see index.html /
+   LanguageSwitcher.tsx). Without this, Google injects a top banner iframe
+   and a body offset the moment a translation is applied. */
+.goog-te-banner-frame,
+.skiptranslate > iframe {
+  display: none !important;
+}
+body {
+  top: 0 !important;
+}
+#google_translate_element {
+  display: none !important;
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);

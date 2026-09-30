@@ -169,11 +169,8 @@ export const SettingsPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-[22px] font-bold text-[var(--navy)] tracking-tight">
-              OPERATOR CONFIGURATION &amp; PERSONAL SETTINGS
+              Operator Settings
             </h1>
-            <p className="text-[13px] text-[var(--text-muted)] mt-1">
-              Manage alert dispatch thresholds, proximity correlation parameters, and Supabase cloud sync preferences.
-            </p>
           </div>
 
           {/* User Identity Pill */}

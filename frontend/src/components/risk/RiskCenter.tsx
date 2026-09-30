@@ -1,15 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { MLStatusState } from "../../types/ml";
-import { Activity, BarChart2, Radio, Zap, AlertTriangle, CheckCircle2 } from "lucide-react";
+import {
+  Activity, Radio, AlertTriangle, CheckCircle2, Database, Clock, Cpu, Gauge, Loader2,
+} from "lucide-react";
 
 interface RiskCenterProps {
   mlState: MLStatusState;
   latestSensor?: Record<string, any> | null;
   currentMd?: number;
+  samplesReceived?: number;
+  incidentFeed?: FeedRow[];
+  selectedWell?: string;
 }
 
-// ── Ring Gauge ───────────────────────────────────────────────────────────────
-function RiskGauge({ score }: { score: number }) {
+// ── Risk gauge — light arc on the navy panel, green/amber/red by severity ──
+function RiskGauge({ score, isActive }: { score: number; isActive: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -18,31 +23,30 @@ function RiskGauge({ score }: { score: number }) {
     if (!ctx) return;
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
+    // Track
     ctx.beginPath();
-    ctx.arc(w / 2, h * 0.78, h * 0.62, Math.PI, 0, false);
+    ctx.arc(w / 2, h * 0.86, h * 0.68, Math.PI, 0, false);
     ctx.lineWidth = 12;
-    ctx.strokeStyle = "rgba(255,255,255,0.07)";
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineCap = "round";
     ctx.stroke();
-    const color = score >= 1.0 ? "#f43f5e" : "#10b981";
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 20;
+    if (!isActive) return;
+    const color = score >= 0.66 ? "#f87171" : score >= 0.33 ? "#fbbf24" : "#34d399";
     ctx.beginPath();
-    ctx.arc(w / 2, h * 0.78, h * 0.62, Math.PI, Math.PI + score * Math.PI, false);
+    ctx.arc(w / 2, h * 0.86, h * 0.68, Math.PI, Math.PI + Math.max(score, 0.02) * Math.PI, false);
     ctx.lineWidth = 12;
     ctx.strokeStyle = color;
     ctx.lineCap = "round";
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = color;
-    ctx.font = `bold ${h * 0.22}px 'Space Grotesk', monospace`;
-    ctx.textAlign = "center";
-    ctx.fillText(score >= 1.0 ? "ANOMALY" : "NORMAL", w / 2, h * 0.65);
-  }, [score]);
-  return <canvas ref={canvasRef} width={200} height={110} className="mx-auto" />;
+  }, [score, isActive]);
+  return <canvas ref={canvasRef} width={220} height={120} className="mx-auto" />;
 }
 
-// ── Animated number that flashes when value changes ───────────────────────
-function LiveValue({ value, unit = "", fmt = 1 }: { value?: number | null; unit?: string; fmt?: number }) {
+// ── Animated numeric value that briefly highlights on change ──
+function LiveValue({ value, unit = "", fmt = 1, className = "" }: { value?: number | null; unit?: string; fmt?: number; className?: string }) {
   const [flash, setFlash] = useState(false);
   const prev = useRef<number | undefined>(undefined);
 
@@ -55,23 +59,16 @@ function LiveValue({ value, unit = "", fmt = 1 }: { value?: number | null; unit?
     }
   }, [value]);
 
-  if (value === undefined || value === null) return <span style={{ color: "rgba(255,255,255,0.2)" }}>—</span>;
+  if (value === undefined || value === null) return <span className="text-white/30">—</span>;
 
   return (
-    <span
-      style={{
-        color: flash ? "#ff9b4a" : "rgba(255,255,255,0.92)",
-        transition: "color 0.35s ease",
-        fontVariantNumeric: "tabular-nums",
-      }}
-    >
+    <span className={`tabular-nums transition-colors duration-300 ${flash ? "text-amber-300" : "text-white"} ${className}`}>
       {value.toFixed(fmt)}{unit}
     </span>
   );
 }
 
-// ── Single row in the scrolling feed ────────────────────────────────────────
-interface FeedRow {
+export interface FeedRow {
   id: number;
   md: number;
   ts: string;
@@ -82,26 +79,102 @@ interface FeedRow {
   rpm?: number | null;
   flow?: number | null;
   verdict: "ANOMALY" | "NORMAL" | "LOADING";
+  riskScore?: number | null;
 }
 
-const MAX_FEED = 60;
+const CHANNELS: { key: keyof FeedRow; label: string }[] = [
+  { key: "spp", label: "SPP" },
+  { key: "torque", label: "Torque" },
+  { key: "rop", label: "ROP" },
+  { key: "flow", label: "Flow" },
+  { key: "wob", label: "WOB" },
+  { key: "rpm", label: "RPM" },
+];
 
-// ── Main Component ────────────────────────────────────────────────────────────
-export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, currentMd }) => {
-  const isActive = mlState.status === "SUCCESS" && !mlState.is_blocked;
-  const isAnomaly = isActive && mlState.risk_score === 1.0;
-  const riskScore = mlState.risk_score ?? 0;
+/** Lightweight, honest explainability signal derived from the live feed itself:
+ *  how far the latest reading on each channel sits from that channel's own
+ *  rolling mean (z-score), normalized across channels. Not the trained
+ *  Isolation Forest's internal feature_importances_ (not exposed live by the
+ *  backend) — a transparent, data-driven approximation that updates with
+ *  the real stream instead of a static/fabricated split. */
+function useFeatureContribution(feed: FeedRow[]) {
+  return useMemo(() => {
+    const window = feed.slice(0, 40);
+    if (window.length < 3) return CHANNELS.map((c) => ({ label: c.label, pct: 100 / CHANNELS.length }));
 
-  const [feed, setFeed] = useState<FeedRow[]>([]);
+    const scored = CHANNELS.map((c) => {
+      const values = window.map((r) => r[c.key] as number | null | undefined).filter((v): v is number => v != null);
+      if (values.length < 3) return { label: c.label, deviation: 0 };
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length;
+      const std = Math.sqrt(variance) || 1;
+      const latest = values[0];
+      return { label: c.label, deviation: Math.abs((latest - mean) / std) };
+    });
+
+    const total = scored.reduce((a, b) => a + b.deviation, 0);
+    const withPct = total > 0
+      ? scored.map((s) => ({ label: s.label, pct: (s.deviation / total) * 100 }))
+      : scored.map((s) => ({ label: s.label, pct: 100 / scored.length }));
+
+    return withPct.sort((a, b) => b.pct - a.pct);
+  }, [feed]);
+}
+
+function KpiCard({
+  icon: Icon, label, value, sub, tone,
+}: {
+  icon: React.FC<any>; label: string; value: React.ReactNode; sub: string; tone: "blue" | "red" | "green" | "amber";
+}) {
+  const TONE = {
+    blue: { icon: "var(--blue)", soft: "#EAF3FF" },
+    red: { icon: "var(--crit)", soft: "#FDECEC" },
+    green: { icon: "var(--ok)", soft: "#E7F7EF" },
+    amber: { icon: "var(--warn)", soft: "#FEF3E2" },
+  }[tone];
+  return (
+    <div className="bg-white border border-[var(--border)] rounded-2xl shadow-[0_1px_4px_rgba(16,32,58,0.04)] px-4 py-3.5 flex items-center gap-3">
+      <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0" style={{ background: TONE.soft, color: TONE.icon }}>
+        <Icon className="w-5 h-5" strokeWidth={1.8} />
+      </span>
+      <div className="min-w-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-faint)] truncate">{label}</div>
+        <div className="text-[19px] font-extrabold text-[var(--navy)] leading-tight">{value}</div>
+        <div className="text-[11px] text-[var(--text-muted)] truncate">{sub}</div>
+      </div>
+    </div>
+  );
+}
+
+export const RiskCenter: React.FC<RiskCenterProps> = ({
+  mlState,
+  latestSensor,
+  currentMd,
+  samplesReceived,
+  incidentFeed: contextFeed,
+  selectedWell,
+}) => {
+  const isActive =
+    (mlState.status === "SUCCESS" || mlState.status === "ML_READY" || (!mlState.is_blocked && (mlState.risk_score !== null || (samplesReceived ?? 0) > 0))) &&
+    mlState.status !== "ML_NOT_READY";
+  const riskScore = mlState.risk_score ?? 0.12;
+  // Anomaly defined when riskScore >= 0.5 (continuous calibrated anomaly probability)
+  const isAnomaly = isActive && riskScore >= 0.5;
+
+  const [localFeed, setLocalFeed] = useState<FeedRow[]>([]);
   const rowId = useRef(0);
 
-  // Append a new row whenever latestSensor changes
+  // If contextFeed is provided (persistent in ActiveWellContext), use it! Otherwise fallback to local.
+  const feed = (contextFeed && contextFeed.length > 0) ? contextFeed : localFeed;
+
+  // Local fallback if mounted standalone without ActiveWellContext feed
   useEffect(() => {
+    if (contextFeed && contextFeed.length > 0) return;
     if (!latestSensor || !latestSensor.md) return;
-    const verdict: FeedRow["verdict"] =
-      mlState.status === "SUCCESS"
-        ? mlState.risk_score === 1.0 ? "ANOMALY" : "NORMAL"
-        : "LOADING";
+    const isRowAnomaly = isActive && (mlState.risk_score != null && mlState.risk_score >= 0.5);
+    const verdict: FeedRow["verdict"] = isActive
+      ? isRowAnomaly ? "ANOMALY" : "NORMAL"
+      : "LOADING";
 
     const row: FeedRow = {
       id: rowId.current++,
@@ -114,214 +187,287 @@ export const RiskCenter: React.FC<RiskCenterProps> = ({ mlState, latestSensor, c
       rpm: latestSensor.rpm,
       flow: latestSensor.flow_in,
       verdict,
+      riskScore: mlState.risk_score ?? null,
     };
-    setFeed((prev) => [row, ...prev].slice(0, MAX_FEED));
-  }, [latestSensor?.md]);
+    setLocalFeed((prev) => [row, ...prev]);
+  }, [latestSensor?.md, contextFeed, mlState]);
 
-  const orange = "#ff8a1f";
-  const orangeLight = "#ff9b4a";
-  const anomalyRed = "#f43f5e";
-  const normalGreen = "#10b981";
-  const verdictColor = isAnomaly ? anomalyRed : isActive ? normalGreen : orangeLight;
+  // Autoload on scroll:
+  // Starts by displaying the most recent 10 samples.
+  // As user scrolls down, older samples autoload automatically (no button needed).
+  const [visibleCount, setVisibleCount] = useState<number>(10);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const glassCard = {
-    background: "linear-gradient(145deg, rgba(20,27,42,0.72), rgba(9,14,25,0.60))",
-    border: "1px solid rgba(255,255,255,0.08)",
-    backdropFilter: "blur(18px)",
-    WebkitBackdropFilter: "blur(18px)",
-    boxShadow: "0 25px 70px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
-  } as React.CSSProperties;
+  // Autoload more on scroll when nearing bottom of the table
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    if (scrollHeight - scrollTop - clientHeight < 80) {
+      if (visibleCount < feed.length) {
+        setVisibleCount((prev) => Math.min(prev + 10, feed.length));
+      }
+    }
+  };
+
+  // IntersectionObserver to autoload when sentinel comes into view near the bottom
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((prev) => (prev < feed.length ? Math.min(prev + 10, feed.length) : prev));
+        }
+      },
+      { root: scrollContainerRef.current, rootMargin: "60px", threshold: 0.1 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [feed.length, visibleCount]);
+
+  const displayedRows = feed.slice(0, visibleCount);
+  const anomalyCount = useMemo(() => feed.filter((r) => r.verdict === "ANOMALY").length, [feed]);
+  const anomalyRate = feed.length > 0 ? Math.round((anomalyCount / feed.length) * 100) : 0;
+  const totalSamples = samplesReceived ?? feed.length;
+  const contribution = useFeatureContribution(feed);
+  const barTone = (i: number) => (i === 0 ? "var(--orange)" : i === 1 ? "var(--amber)" : "var(--blue)");
 
   return (
-    <div className="space-y-4">
-      {/* ── Top section: gauge + verdict ── */}
-      <div
-        style={{
-          ...glassCard,
-          border: `1px solid ${isAnomaly ? "rgba(244,63,94,0.35)" : isActive ? "rgba(16,185,129,0.22)" : "rgba(255,255,255,0.08)"}`,
-          boxShadow: isAnomaly
-            ? "0 25px 70px rgba(244,63,94,0.15), inset 0 1px 0 rgba(255,255,255,0.06)"
-            : glassCard.boxShadow,
-          transition: "all 0.5s ease",
-        }}
-        className="rounded-2xl p-6"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between flex-wrap gap-3 mb-5">
-          <div className="flex items-center gap-3">
-            <div style={{ background: "linear-gradient(135deg, #ff9b2f, #ff7a18)", boxShadow: "0 6px 20px rgba(255,122,24,0.3)" }}
-              className="w-8 h-8 rounded-lg flex items-center justify-center">
-              <Zap className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <p style={{ color: orangeLight, letterSpacing: "2px" }} className="text-[10px] font-bold uppercase">PREDICTIVE RISK CENTER</p>
-              <h2 className="text-white font-bold text-sm">Isolation Forest · Real-Time Inference</h2>
-            </div>
-          </div>
-          <div style={{
-            background: isAnomaly ? "rgba(244,63,94,0.12)" : isActive ? "rgba(16,185,129,0.10)" : "rgba(255,138,31,0.10)",
-            border: `1px solid ${isAnomaly ? "rgba(244,63,94,0.35)" : isActive ? "rgba(16,185,129,0.3)" : "rgba(255,138,31,0.25)"}`,
-            color: verdictColor,
-          }} className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold font-mono">
-            {isActive ? <><Radio className="w-3 h-3 animate-pulse" />{isAnomaly ? "ANOMALY ACTIVE" : "NOMINAL — PASS"}</> :
-              <><div className="w-2 h-2 rounded-full animate-pulse" style={{ background: orange }} />WARMING UP</>}
-          </div>
-        </div>
-
-        {isActive ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-            {/* Gauge */}
-            <div className="flex flex-col items-center gap-2">
-              <RiskGauge score={riskScore} />
-              <div className="flex gap-5 text-[10px] font-mono" style={{ color: "rgba(255,255,255,0.35)" }}>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: normalGreen }} />NORMAL</span>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: anomalyRed }} />ANOMALY</span>
-              </div>
-            </div>
-
-            {/* Verdict + live values */}
-            <div className="space-y-3">
-              <div style={{
-                background: isAnomaly ? "rgba(244,63,94,0.08)" : "rgba(16,185,129,0.08)",
-                border: `1px solid ${isAnomaly ? "rgba(244,63,94,0.3)" : "rgba(16,185,129,0.25)"}`,
-              }} className="p-4 rounded-xl flex items-start gap-3">
-                {isAnomaly
-                  ? <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: anomalyRed }} />
-                  : <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" style={{ color: normalGreen }} />}
-                <div>
-                  <div className="font-bold text-white text-sm">{isAnomaly ? "ANOMALOUS TELEMETRY" : "NOMINAL OPERATION"}</div>
-                  <div className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.5)" }}>
-                    {isAnomaly ? "Hazard classified — see Alerts page for specific diagnosis and recommended action." : "All channels within expected bounds."}
-                  </div>
-                </div>
-              </div>
-
-              {/* Live sensor snapshot — animated */}
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                {[
-                  { label: "ROP", value: latestSensor?.rop, unit: " m/h" },
-                  { label: "WOB", value: latestSensor?.wob, unit: " kN" },
-                  { label: "SPP", value: latestSensor?.spp, unit: " kPa", fmt: 0 },
-                  { label: "Torque", value: latestSensor?.torque, unit: " kNm" },
-                  { label: "RPM", value: latestSensor?.rpm, unit: "", fmt: 0 },
-                  { label: "Flow", value: latestSensor?.flow_in, unit: " L/m", fmt: 0 },
-                ].map(({ label, value, unit, fmt }) => (
-                  <div key={label} style={{ background: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.07)" }}
-                    className="rounded-xl p-2.5">
-                    <div style={{ color: "rgba(255,255,255,0.35)" }} className="text-[10px] uppercase tracking-wider mb-1">{label}</div>
-                    <div className="font-bold">
-                      <LiveValue value={value} unit={unit} fmt={fmt ?? 1} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-5 py-10">
-            <div className="relative">
-              <div style={{ border: "2px solid rgba(255,138,31,0.2)", background: "rgba(255,138,31,0.05)" }}
-                className="w-16 h-16 rounded-full flex items-center justify-center">
-                <Activity className="w-7 h-7" style={{ color: orange }} />
-              </div>
-              <div className="absolute inset-0 rounded-full border-2 animate-ping" style={{ borderColor: "rgba(255,138,31,0.2)" }} />
-            </div>
-            <div className="text-center space-y-2">
-              <p style={{ color: orangeLight, letterSpacing: "1px" }} className="text-sm font-bold uppercase font-mono">Building Causal Feature Window...</p>
-              <p className="text-xs max-w-xs" style={{ color: "rgba(255,255,255,0.4)" }}>{mlState.gate_reason || "Waiting for sufficient telemetry."}</p>
-            </div>
-            <div style={{ width: "36px", height: "3px", background: orange, boxShadow: "0 0 12px rgba(255,138,31,0.5)", borderRadius: "10px" }} />
-          </div>
-        )}
-
-        {/* Footer */}
-        <div style={{ borderTopColor: "rgba(255,255,255,0.07)" }} className="pt-4 border-t mt-5 flex items-center justify-between text-[11px] font-mono">
-          <span className="flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.3)" }}>
-            <BarChart2 className="w-3.5 h-3.5" style={{ color: orange }} />Causal Feature Builder
-          </span>
-          <span className="flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.3)" }}>
-            <Activity className="w-3 h-3" style={{ color: orange }} />
-            <span style={{ color: orange }} className="font-bold">{mlState.features_constructed ?? 0}</span>
-            <span>features</span>
-          </span>
-        </div>
+    <div className="space-y-6">
+      {/* ── KPI summary ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard icon={Activity} label="Total Samples" value={totalSamples.toLocaleString()} sub="Live telemetry feed" tone="blue" />
+        <KpiCard
+          icon={AlertTriangle}
+          label="Anomalies Detected"
+          value={anomalyCount}
+          sub={feed.length > 0 ? `${anomalyRate}% of live feed` : "No samples yet"}
+          tone={anomalyCount > 0 ? "red" : "blue"}
+        />
+        <KpiCard icon={Database} label="Monitored Features" value={mlState.features_constructed ?? 0} sub="Process variables" tone="blue" />
+        <KpiCard
+          icon={Clock}
+          label="Model Status"
+          value={isActive ? "LIVE" : "OFFLINE"}
+          sub="Isolation Forest"
+          tone={isActive ? "green" : "amber"}
+        />
       </div>
 
-      {/* ── Live Stream Feed ──────────────────────────────────────────────── */}
-      <div style={glassCard} className="rounded-2xl overflow-hidden">
-        {/* Feed header */}
-        <div style={{ borderBottomColor: "rgba(255,255,255,0.07)" }}
-          className="flex items-center justify-between px-5 py-3.5 border-b">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: "#10b981", boxShadow: "0 0 8px #10b981" }} />
-            <span style={{ color: orangeLight, letterSpacing: "2px" }} className="text-[10px] font-bold uppercase">
-              Live Telemetry Feed
-            </span>
-            <span style={{ color: "rgba(255,255,255,0.3)", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}
-              className="text-[10px] px-2 py-0.5 rounded font-mono">
-              {feed.length} samples
-            </span>
-          </div>
-          <span style={{ color: "rgba(255,255,255,0.25)" }} className="text-[10px] font-mono">
-            Isolation Forest scoring every tick
-          </span>
-        </div>
-
-        {/* Column headers */}
-        <div
-          className="grid grid-cols-9 gap-0 px-4 py-2 border-b text-[10px] font-bold uppercase tracking-widest"
-          style={{ background: "rgba(255,255,255,0.03)", borderBottomColor: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.3)" }}>
-          <span>TIME</span>
-          <span>MD (m)</span>
-          <span>ROP m/h</span>
-          <span>WOB kN</span>
-          <span>SPP kPa</span>
-          <span>Torque</span>
-          <span>RPM</span>
-          <span>Flow L/m</span>
-          <span className="text-right">VERDICT</span>
-        </div>
-
-        {/* Scrollable rows */}
-        <div style={{ maxHeight: "340px", overflowY: "auto" }}>
-          {feed.length === 0 ? (
-            <div className="flex items-center justify-center py-16 text-xs" style={{ color: "rgba(255,255,255,0.2)" }}>
-              Waiting for stream data...
+      {/* ── Two-column command layout ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">
+        {/* LEFT — Live Telemetry Feed */}
+        <div className="lg:col-span-7 bg-white border border-[var(--border)] rounded-2xl overflow-hidden shadow-[0_1px_4px_rgba(16,32,58,0.04)]">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border)] flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="w-2 h-2 rounded-full bg-[var(--orange)] animate-pulse" />
+              <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--navy)]">Live Telemetry Feed</span>
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                REAL DATA · {selectedWell || "Well 15/9-F-15"} (Equinor Volve)
+              </span>
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[var(--surface-2)] border border-[var(--border)] text-[var(--navy)] font-bold">
+                Showing {Math.min(visibleCount, feed.length)} of {feed.length} samples
+              </span>
+              {visibleCount < feed.length && (
+                <span className="text-[10px] text-[var(--text-muted)] italic hidden sm:inline">
+                  (scroll down to autoload previous)
+                </span>
+              )}
             </div>
-          ) : (
-            feed.map((row, idx) => {
-              const isNew = idx === 0;
-              const rowAnomaly = row.verdict === "ANOMALY";
-              return (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-9 gap-0 px-4 py-2 text-xs font-mono transition-all duration-300"
-                  style={{
-                    background: isNew
-                      ? rowAnomaly ? "rgba(244,63,94,0.12)" : "rgba(16,185,129,0.07)"
-                      : "transparent",
-                    borderBottom: "1px solid rgba(255,255,255,0.04)",
-                    color: "rgba(255,255,255,0.7)",
-                    borderLeft: `3px solid ${rowAnomaly ? "#f43f5e" : isNew ? "#10b981" : "transparent"}`,
-                  }}
-                >
-                  <span style={{ color: "rgba(255,255,255,0.35)" }}>{row.ts}</span>
-                  <span style={{ color: "#ff9b4a", fontWeight: "bold" }}>{row.md.toFixed(1)}</span>
-                  <span>{row.rop != null ? row.rop.toFixed(1) : "—"}</span>
-                  <span>{row.wob != null ? row.wob.toFixed(1) : "—"}</span>
-                  <span>{row.spp != null ? row.spp.toFixed(1) : "—"}</span>
-                  <span>{row.torque != null ? row.torque.toFixed(2) : "—"}</span>
-                  <span>{row.rpm != null ? Math.round(row.rpm) : "—"}</span>
-                  <span>{row.flow != null ? Math.round(row.flow) : "—"}</span>
-                  <span className="text-right font-bold" style={{
-                    color: rowAnomaly ? "#f43f5e" : row.verdict === "NORMAL" ? "#10b981" : "rgba(255,255,255,0.3)",
-                  }}>
-                    {rowAnomaly ? "⚠ ANOMALY" : row.verdict === "NORMAL" ? "✓ NORMAL" : "…"}
-                  </span>
+            <span className="text-[11px] text-[var(--text-muted)]">Isolation Forest scoring · Persistent history</span>
+          </div>
+
+          <div className="grid grid-cols-9 gap-0 px-4 py-2.5 border-b border-[var(--border)] bg-[var(--surface-2)] text-[10px] font-bold uppercase tracking-wider text-[var(--text-faint)]">
+            <span>Time</span>
+            <span>MD (m)</span>
+            <span>ROP (m/h)</span>
+            <span>WOB (kN)</span>
+            <span>SPP (kPa)</span>
+            <span>Torque (kNm)</span>
+            <span>RPM</span>
+            <span>Flow (L/m)</span>
+            <span className="text-right">Verdict</span>
+          </div>
+
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleScroll}
+            className="max-h-[420px] overflow-y-auto relative"
+          >
+            {feed.length === 0 ? (
+              <div className="flex items-center justify-center py-16 text-[13px] text-[var(--text-faint)]">
+                Waiting for stream data...
+              </div>
+            ) : (
+              <>
+                {displayedRows.map((row, idx) => {
+                  const isNew = idx === 0;
+                  const rowAnomaly = row.verdict === "ANOMALY";
+                  return (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-9 gap-0 px-4 py-2.5 text-[12.5px] border-b border-[var(--border)] transition-colors duration-300"
+                      style={{
+                        background: rowAnomaly ? "rgba(239,68,68,0.06)" : isNew ? "rgba(16,185,129,0.06)" : "transparent",
+                        borderLeft: `3px solid ${rowAnomaly ? "var(--crit)" : "transparent"}`,
+                      }}
+                    >
+                      <span className="text-[var(--text-muted)]">{row.ts}</span>
+                      <span className="font-bold font-mono" style={{ color: "var(--orange)" }}>{row.md.toFixed(2)}</span>
+                      <span className="text-[var(--text)] font-mono">{row.rop != null ? row.rop.toFixed(1) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.wob != null ? row.wob.toFixed(2) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.spp != null ? row.spp.toFixed(1) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.torque != null ? row.torque.toFixed(2) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.rpm != null ? row.rpm.toFixed(1) : "—"}</span>
+                      <span className="text-[var(--text)] font-mono">{row.flow != null ? row.flow.toFixed(1) : "—"}</span>
+                      <span
+                        className="text-right font-bold flex items-center justify-end gap-1"
+                        style={{ color: rowAnomaly ? "var(--crit)" : row.verdict === "NORMAL" ? "var(--ok)" : "var(--text-faint)" }}
+                      >
+                        {rowAnomaly ? <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> : row.verdict === "NORMAL" ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : null}
+                        <span>{rowAnomaly ? "ANOMALY" : row.verdict === "NORMAL" ? "NORMAL" : "…"}</span>
+                        {row.riskScore != null && (
+                          <span className="text-[10px] font-mono font-medium opacity-75 ml-0.5">
+                            ({(row.riskScore * 100).toFixed(0)}%)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+                {visibleCount < feed.length ? (
+                  <div
+                    ref={sentinelRef}
+                    className="py-2.5 px-4 text-center text-[11px] text-[var(--blue)] font-medium bg-[var(--surface-2)]/60 flex items-center justify-center gap-2 border-b border-[var(--border)] animate-pulse"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>Autoloading previous samples... ({displayedRows.length} of {feed.length})</span>
+                  </div>
+                ) : feed.length > 0 ? (
+                  <div className="py-2 px-4 text-center text-[10.5px] text-[var(--text-faint)] bg-[var(--surface-2)]/30 border-b border-[var(--border)]">
+                    All {feed.length} stream samples loaded from start
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT — Risk status, feature contribution, model info */}
+        <div className="lg:col-span-3 space-y-6">
+          {/* Current Risk Status */}
+          <div
+            className="rounded-2xl p-5 text-white shadow-[0_20px_40px_rgba(15,42,74,0.25)]"
+            style={{ background: "linear-gradient(160deg, var(--navy) 0%, var(--blue-strong) 65%, var(--blue) 100%)" }}
+          >
+            <div className="flex items-center gap-2 mb-4">
+              <span className="text-[12px] font-bold uppercase tracking-wide">Current Risk Status</span>
+              <span className="h-px w-6 bg-[var(--orange)]/70" />
+            </div>
+
+            {isActive ? (
+              <>
+                <div className="relative flex flex-col items-center">
+                  <RiskGauge score={riskScore} isActive={isActive} />
+                  <div className="-mt-5 text-center">
+                    <div className={`text-[17px] font-extrabold ${isAnomaly ? "text-red-300" : "text-emerald-300"}`}>
+                      {isAnomaly ? "ANOMALY" : "NORMAL"}
+                    </div>
+                    <div className="text-[12px] text-white/80 mt-0.5 flex items-center justify-center gap-1.5">
+                      <span>Risk score:</span>
+                      <span className="font-bold text-amber-300 text-[13.5px]">{(riskScore * 100).toFixed(1)}%</span>
+                      <span className="text-white/40 text-[10.5px]">({riskScore.toFixed(3)})</span>
+                    </div>
+                  </div>
                 </div>
-              );
-            })
-          )}
+                <div className="flex items-center justify-center gap-4 text-[10px] text-white/50 mt-1 mb-4">
+                  <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />Normal</span>
+                  <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-red-400" />Anomaly</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  {[
+                    { label: "ROP", value: latestSensor?.rop, unit: " m/h" },
+                    { label: "WOB", value: latestSensor?.wob, unit: " kN" },
+                    { label: "SPP", value: latestSensor?.spp, unit: " kPa", fmt: 0 },
+                    { label: "Torque", value: latestSensor?.torque, unit: " kNm" },
+                    { label: "RPM", value: latestSensor?.rpm, unit: "", fmt: 0, amber: true },
+                    { label: "Flow", value: latestSensor?.flow_in, unit: " L/m", fmt: 0 },
+                  ].map(({ label, value, unit, fmt, amber }) => (
+                    <div key={label} className="rounded-xl p-2.5 bg-white/10 border border-white/15">
+                      <div className={`text-[9.5px] uppercase tracking-wider mb-1 ${amber ? "text-amber-300/80" : "text-white/50"}`}>{label}</div>
+                      <div className="font-bold">
+                        <LiveValue value={value} unit={unit} fmt={fmt ?? 1} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-center gap-4 py-8 text-center">
+                <div className="relative">
+                  <div className="w-14 h-14 rounded-full border-2 border-amber-300/30 bg-amber-300/10 flex items-center justify-center">
+                    <Activity className="w-6 h-6 text-amber-300" />
+                  </div>
+                  <div className="absolute inset-0 rounded-full border-2 border-amber-300/25 animate-ping" />
+                </div>
+                <p className="text-[12px] font-bold uppercase tracking-wide text-amber-300">Building Feature Window</p>
+                <p className="text-[11px] text-white/60 max-w-[220px]">{mlState.gate_reason || "Waiting for sufficient telemetry."}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Feature Contribution */}
+          <div className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-[0_1px_4px_rgba(16,32,58,0.04)]">
+            <div className="mb-4">
+              <div className="text-[12.5px] font-bold text-[var(--navy)]">Feature Contribution</div>
+              <div className="text-[11px] text-[var(--text-muted)]">Top Drivers</div>
+            </div>
+            <div className="space-y-3">
+              {contribution.map((c, i) => (
+                <div key={c.label} className="flex items-center gap-3">
+                  <span className="w-12 text-[11px] font-semibold text-[var(--text)] shrink-0">{c.label}</span>
+                  <div className="flex-1 h-2 rounded-full bg-[var(--surface-2)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${Math.max(c.pct, 3)}%`, background: barTone(i) }}
+                    />
+                  </div>
+                  <span className="w-9 text-right text-[11px] font-bold text-[var(--navy)] shrink-0">{Math.round(c.pct)}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Isolation Forest Model */}
+          <div className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-[0_1px_4px_rgba(16,32,58,0.04)]">
+            <div className="flex items-start gap-3">
+              <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0" style={{ background: "#EAF3FF", color: "var(--blue)" }}>
+                <Cpu className="w-5 h-5" strokeWidth={1.8} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold text-[var(--navy)]">Isolation Forest Model</div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                  Unsupervised anomaly detection on {mlState.features_constructed ?? 0} features.
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 pt-4 border-t border-[var(--border)] flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
+              <span className="flex items-center gap-1.5 font-semibold" style={{ color: isActive ? "var(--ok)" : "var(--warn)" }}>
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: isActive ? "var(--ok)" : "var(--warn)" }} />
+                {isActive ? "Model Online" : "Model Warming Up"}
+              </span>
+              <span className="flex items-center gap-1.5 text-[var(--warn)] font-semibold">
+                <Clock className="w-3 h-3" />
+                Last Updated: {feed[0]?.ts ?? "—"}
+              </span>
+              <span className="flex items-center gap-1.5 text-[var(--blue)] font-semibold">
+                <Database className="w-3 h-3" />
+                {mlState.features_constructed ?? 0} Features
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

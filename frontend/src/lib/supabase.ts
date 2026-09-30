@@ -10,8 +10,9 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const rawUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+const supabaseUrl = rawUrl.replace(".supabase.com", ".supabase.co");
+const supabaseAnonKey = ((import.meta.env.VITE_SUPABASE_ANON_KEY as string) || "").trim();
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.warn(

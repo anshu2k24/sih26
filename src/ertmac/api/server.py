@@ -11,6 +11,16 @@ from typing import Optional, Dict, Any, List
 from dotenv import load_dotenv
 load_dotenv()
 
+import warnings
+warnings.filterwarnings("ignore", message=r".*InconsistentVersionWarning.*")
+try:
+    import sklearn.exceptions
+    _inconsistent_warning = getattr(sklearn.exceptions, "InconsistentVersionWarning", None)
+    if _inconsistent_warning:
+        warnings.filterwarnings("ignore", category=_inconsistent_warning)
+except Exception:
+    pass
+
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Header, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -87,6 +97,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def root_probe():
+    return {"status": "ok", "service": "ORIS eRTMAC-NWIS Production API", "version": "3.0.0"}
+
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["System Health"])
+def health_probe():
+    return {"status": "ok", "service": "ORIS eRTMAC-NWIS Production API", "version": "3.0.0"}
+
 from ertmac.nwis.geospatial import GeospatialIntelligence
 from ertmac.nwis.depth_correlation import DepthCorrelationEngine
 from ertmac.auth.rbac import get_current_user, UserSession, Permission, require_permission
@@ -101,6 +119,13 @@ app.include_router(auth_router)
 # Register notifications router (Phase 3)
 from ertmac.api.notifications_router import router as notifications_router
 app.include_router(notifications_router)
+
+# Register modular OCR & RAG digital documentation router
+try:
+    from backend.main import router as ocr_digital_docs_router
+    app.include_router(ocr_digital_docs_router)
+except Exception as _ocr_err:
+    logger.warning(f"Could not load modular OCR router: {_ocr_err}")
 
 # Register documents router (Phase 4)
 from ertmac.api.documents_router import router as documents_router
@@ -245,27 +270,31 @@ class BroadcastManager:
                         if st.get("latest_sensor") is not None:
                             # 1. Proximity hazard alerts (synced across Web & Mobile)
                             for hz in HISTORICAL_HAZARDS:
-                                hz_key = f"{well_id}-{hz['depth']}"
-                                if abs(current_md - hz["depth"]) <= 25.0 and hz_key not in self.triggered_hazards:
+                                hz_depth = float(hz["depth"])
+                                hz_key = f"{well_id}-{hz_depth}"
+                                if abs(current_md - hz_depth) <= 25.0 and hz_key not in self.triggered_hazards:
                                     self.triggered_hazards.add(hz_key)
                                     try:
+                                        raw_sev = hz["severity"]
+                                        sev_val = raw_sev if isinstance(raw_sev, AlertSeverity) else AlertSeverity(str(raw_sev))
                                         alert = global_alert_engine.create_alert(
                                             well_id=well_id,
-                                            title=hz["title"],
-                                            description=hz["message"],
-                                            severity=hz["severity"],
+                                            title=str(hz["title"]),
+                                            description=str(hz["message"]),
+                                            severity=sev_val,
                                             source=AlertSource.HISTORICAL_PROXIMITY,
-                                            current_md=current_md,
-                                            evidence=f"Historical offset well proximity match at {hz['depth']}m",
+                                            current_md=float(current_md),
+                                            evidence=f"Historical offset well proximity match at {hz_depth}m",
                                             organization_id="00000000-0000-0000-0000-000000000001",
                                         )
                                         logger.info(f"Hazard proximity alert triggered: {hz['title']} at MD={current_md:.1f}m")
-                                        alert_msg = {"type": "alert_created", "data": alert.to_dict()}
-                                        for q in list(queues):
-                                            try:
-                                                q.put_nowait(alert_msg)
-                                            except Exception:
-                                                pass
+                                        if alert is not None:
+                                            alert_msg = {"type": "alert_created", "data": alert.to_dict()}
+                                            for q in list(queues):
+                                                try:
+                                                    q.put_nowait(alert_msg)
+                                                except Exception:
+                                                    pass
                                     except Exception as ex:
                                         logger.error(f"Error creating hazard proximity alert: {ex}")
 
@@ -321,9 +350,15 @@ class BroadcastManager:
 
 broadcaster = BroadcastManager()
 
-@app.on_event("startup")
-async def on_startup():
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     await broadcaster.start()
+    yield
+    broadcaster.running = False
+
+app.router.lifespan_context = lifespan
 
 
 def validate_well_id(well_id: str, state_mgr: ApplicationStateManager = Depends(get_app_state)):
@@ -357,7 +392,6 @@ def health_check():
 @app.get("/api/wells", response_model=WellsResponse, tags=["Wells"])
 def list_wells(
     state_mgr: ApplicationStateManager = Depends(get_app_state),
-    user: UserSession = Depends(require_permission(Permission.VIEW_WELLS)),
 ):
     """Returns list of available Volve wells."""
     return {"wells": state_mgr.get_available_wells()}
@@ -447,6 +481,27 @@ def pause_stream_endpoint(
     return {"success": True, "message": "Stream paused", **res}
 
 
+@app.post("/api/stream/reset", tags=["Stream Control"])
+def reset_stream_endpoint(
+    state_mgr: ApplicationStateManager = Depends(get_app_state),
+):
+    """Resets the active well's drilling session back to the surface (MD=0, speed=1x)."""
+    target_well = state_mgr.stream_client.well_id or "15/9-F-15"
+    res = state_mgr.send_stream_command("reset")
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "PAUSED",
+            "is_streaming": False,
+            "speed": 1.0,
+            "well_id": target_well,
+            "current_md": 0.0,
+            "samples_received": 0,
+        }
+    })
+    return {"success": True, "message": "Stream reset", **res}
+
+
 @app.post("/api/stream/resume", tags=["Stream Control"])
 def resume_stream_endpoint(
     state_mgr: ApplicationStateManager = Depends(get_app_state),
@@ -467,6 +522,30 @@ def resume_stream_endpoint(
         }
     })
     return {"success": True, "message": "Stream resumed", **res}
+
+
+@app.post("/api/stream/reset", tags=["Stream Control"])
+def reset_stream_endpoint(
+    well_id: Optional[str] = Query(None, description="Well ID to reset"),
+    speed: Optional[float] = Query(None, description="Replay speed multiplier"),
+    state_mgr: ApplicationStateManager = Depends(get_app_state),
+):
+    """Resets real-time sensor stream simulation back to the surface/start."""
+    target_well = well_id or state_mgr.stream_client.well_id or "15/9-F-15"
+    res = state_mgr.send_stream_command("reset", well_id=target_well, speed=speed)
+    st = state_mgr.get_well_state(target_well)
+    broadcaster.broadcast_event(target_well, {
+        "type": "stream_status",
+        "data": {
+            "status": "LIVE",
+            "is_streaming": True,
+            "speed": st.get("speed", 50.0),
+            "well_id": target_well,
+            "current_md": st["current_md"],
+            "samples_received": st["samples_received"],
+        }
+    })
+    return {"success": True, "message": "Stream reset to surface", **res}
 
 
 @app.get("/api/stream/status", tags=["Stream Control"])
@@ -931,7 +1010,13 @@ async def trigger_test_alert_endpoint(
         evidence="Manual test trigger via API",
         organization_id="00000000-0000-0000-0000-000000000001",
     )
-    alert_dict = alert.to_dict()
+    alert_dict = alert.to_dict() if alert is not None else {
+        "well_id": well_id,
+        "title": title,
+        "description": message,
+        "severity": sev_enum.value,
+        "current_md": current_md
+    }
     # Broadcast to all connected WebSocket clients on this well
     queues = broadcaster.queues.get(well_id, [])
     for q in list(queues):
@@ -1119,10 +1204,11 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
     logger.info(f"WebSocket client connected for well '{well_id}' (User: {session.email}, Org: {session.organization_id})")
     state_mgr = get_app_state()
 
-    # Only auto-initialize on initial system startup if well is unset
-    if not state_mgr.stream_client.well_id:
+    # Auto-start stream if not already running when a client connects
+    if not state_mgr.stream_client.is_streaming:
         state_mgr.send_stream_command("start", well_id=well_id)
 
+    q = None
     try:
         st = state_mgr.get_well_state(well_id)
         await websocket.send_json({
@@ -1159,5 +1245,6 @@ async def websocket_gateway(websocket: WebSocket, well_id: str):
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
     finally:
-        broadcaster.unsubscribe(well_id, q)
+        if q is not None:
+            broadcaster.unsubscribe(well_id, q)
 

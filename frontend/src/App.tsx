@@ -15,6 +15,9 @@ import { DocumentsPage } from "./pages/DocumentsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { RAGSearchPage } from "./pages/RAGSearchPage";
 import { RiskPage } from "./pages/RiskPage";
+import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { ReportPrintViewPage } from "./pages/ReportPrintViewPage";
+import "./styles/ocr-components.css";
 
 import { getDeviceDefaultRoute } from "./utils/device";
 
@@ -50,6 +53,8 @@ export function App() {
             {/* Public */}
             <Route path="/login" element={<DemoLoginPage />} />
             <Route path="/unauthorized" element={<UnauthorizedView />} />
+            {/* Standalone full-page printable report view */}
+            <Route path="/reports/:reportId/view" element={<ReportPrintViewPage />} />
 
             {/* Protected app (global top-nav shell) */}
             <Route element={<AppLayout />}>
@@ -65,7 +70,19 @@ export function App() {
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/rag" element={<RAGSearchPage />} />
+              <Route path="/rag" element={<Navigate to="/documents" replace />} />
+
+              {/* Footer destinations without a dedicated workspace yet */}
+              <Route path="/guidelines" element={<PlaceholderPage title="Operational Guidelines" description="Standard operating procedures and drilling operation guidelines for ORIS field personnel." />} />
+              <Route path="/documentation" element={<PlaceholderPage title="System Documentation" description="Technical and user documentation for the ORIS platform." />} />
+              <Route path="/methodology" element={<PlaceholderPage title="Data & Methodology" description="How Volve USROP telemetry is sourced, processed and modeled across ORIS." />} />
+              <Route path="/faqs" element={<PlaceholderPage title="FAQs" description="Answers to common questions about using the ORIS platform." />} />
+              <Route path="/help" element={<PlaceholderPage title="Help Centre" description="Guides and support resources for ORIS operators and engineers." />} />
+              <Route path="/report-issue" element={<PlaceholderPage title="Report an Issue" description="Report a platform issue, data discrepancy or safety concern to the ORIS team." />} />
+              <Route path="/contact" element={<PlaceholderPage title="Contact Support" description="Get in touch with the ORIS operations support team." />} />
+              <Route path="/accessibility" element={<PlaceholderPage title="Accessibility" description="ORIS's commitment to an accessible operational platform for all users." />} />
+              <Route path="/feedback" element={<PlaceholderPage title="Feedback" description="Share feedback to help improve the ORIS platform." />} />
+              <Route path="/sitemap" element={<PlaceholderPage title="Site Map" description="An overview of every section of the ORIS platform." />} />
             </Route>
 
             <Route path="*" element={<RootRedirect />} />

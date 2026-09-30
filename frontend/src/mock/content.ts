@@ -15,7 +15,7 @@ export const heroContent = {
 
 export const aboutContent = {
   eyebrow: "What We Do",
-  title: "From well planning to live drilling — one connected view",
+  title: "From well planning to live drilling one connected view",
   // EDIT: replace these paragraphs with your own description.
   paragraphs: [
     "ORIS helps drilling teams prepare for a well, monitor an active operation in real time, and understand the current condition of the well from a single interface.",
@@ -40,11 +40,11 @@ export interface WhatWeDoCard {
 }
 
 export const whatWeDo: WhatWeDoCard[] = [
-  { key: "plan", title: "Prepare & Plan", desc: "Understand the well before drilling with offset-well history and geospatial context.", to: "/wells", icon: "ClipboardList", accent: "#1d4ed8" },
-  { key: "monitor", title: "Monitor in Real Time", desc: "Live telemetry with clear normal, warning and critical states across every channel.", to: "/live", icon: "Radio", accent: "#0e9d63" },
-  { key: "risk", title: "Detect Risk Early", desc: "Automated anomaly detection and risk prediction before issues escalate.", to: "/incidents", icon: "ShieldAlert", accent: "#c0872f" },
-  { key: "decide", title: "Decide with Confidence", desc: "Turn live drilling data into informed, timely operational decisions.", to: "/analytics", icon: "BarChart3", accent: "#4338ca" },
-  { key: "know", title: "Centralize Knowledge", desc: "Documents, records and searchable well knowledge unified in one place.", to: "/documents", icon: "FolderOpen", accent: "#0e7490" },
+  { key: "plan", title: "Prepare & Plan", desc: "Understand the well before drilling with offset-well history and geospatial context.", to: "/wells", icon: "ClipboardList", accent: "#E07B39" },
+  { key: "monitor", title: "Monitor in Real Time", desc: "Live telemetry with clear normal, warning and critical states across every channel.", to: "/live", icon: "Radio", accent: "#1C9A6C" },
+  { key: "risk", title: "Detect Risk Early", desc: "Automated anomaly detection and risk prediction before issues escalate.", to: "/incidents", icon: "ShieldAlert", accent: "#7C4FCC" },
+  { key: "decide", title: "Decide with Confidence", desc: "Turn live drilling data into informed, timely operational decisions.", to: "/analytics", icon: "BarChart3", accent: "#D6A428" },
+  { key: "know", title: "Centralize Knowledge", desc: "Documents, records and searchable well knowledge unified in one place.", to: "/documents", icon: "FolderOpen", accent: "#2E6BD4" },
 ];
 
 export interface Capability {

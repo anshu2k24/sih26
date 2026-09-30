@@ -34,3 +34,8 @@ where = ["src"]
 
 [tool.setuptools.package-dir]
 "" = "src"
+
+[tool.pyright]
+include = [".", "src", "backend", "scripts"]
+extraPaths = [".", "src", "scripts"]
+

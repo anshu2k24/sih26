@@ -130,6 +130,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       for (const endpoint of endpoints) {
         try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 2000);
           const headers: Record<string, string> = {
             "Content-Type": "application/json",
           };
@@ -137,7 +139,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             headers["Authorization"] = `Bearer ${accessToken}`;
           }
 
-          const res = await fetch(endpoint, { headers });
+          const res = await fetch(endpoint, { headers, signal: controller.signal });
+          clearTimeout(timeoutId);
           if (res.ok) {
             return await res.json();
           }
@@ -152,10 +155,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const refreshProfile = useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const currentSession = (await supabase.auth.getSession()).data.session;
-    if (!currentSession) return;
-    const p = await fetchBackendProfile(currentSession.access_token);
-    if (p) setProfile(p);
+    try {
+      const currentSession = (await supabase.auth.getSession()).data.session;
+      if (!currentSession) return;
+      const p = await fetchBackendProfile(currentSession.access_token);
+      if (p) setProfile(p);
+    } catch {
+      // Ignore refresh failure
+    }
   }, [fetchBackendProfile]);
 
   // ── Initialize auth state on mount ──────────────────────────────────────
@@ -170,31 +177,63 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Check for existing session...
 
-    // Check for existing session (handles page refresh)
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session) {
-        setSession(session);
-        setUser(session.user);
-        const p = await fetchBackendProfile(session.access_token);
-        setProfile(p || createFallbackProfile(session.user));
-        setStatus("authenticated");
-        setError(null);
-      } else {
-        setStatus("unauthenticated");
+    let isMounted = true;
+
+    // Safety timeout: Never stay stuck on "initializing" for more than 2.5s
+    const safetyTimer = setTimeout(() => {
+      if (isMounted) {
+        setStatus((prev) => (prev === "initializing" ? "unauthenticated" : prev));
       }
-    });
+    }, 2500);
+
+    // Check for existing session (handles page refresh)
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (!isMounted) return;
+        if (session) {
+          setSession(session);
+          setUser(session.user);
+          try {
+            const p = await fetchBackendProfile(session.access_token);
+            if (isMounted) setProfile(p || createFallbackProfile(session.user));
+          } catch {
+            if (isMounted) setProfile(createFallbackProfile(session.user));
+          }
+          if (isMounted) {
+            setStatus("authenticated");
+            setError(null);
+          }
+        } else {
+          if (isMounted) setStatus("unauthenticated");
+        }
+      })
+      .catch((err) => {
+        console.warn("[Auth] getSession error, falling back to unauthenticated:", err);
+        if (isMounted) setStatus("unauthenticated");
+      })
+      .finally(() => {
+        clearTimeout(safetyTimer);
+      });
 
     // Listen for auth state changes (login/logout/refresh)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!isMounted) return;
       if (event === "SIGNED_IN" && session) {
         setSession(session);
         setUser(session.user);
-        const p = await fetchBackendProfile(session.access_token);
-        setProfile(p || createFallbackProfile(session.user));
-        setStatus("authenticated");
-        setError(null);
+        try {
+          const p = await fetchBackendProfile(session.access_token);
+          if (isMounted) setProfile(p || createFallbackProfile(session.user));
+        } catch {
+          if (isMounted) setProfile(createFallbackProfile(session.user));
+        }
+        if (isMounted) {
+          setStatus("authenticated");
+          setError(null);
+        }
       } else if (event === "SIGNED_OUT") {
         setSession(null);
         setUser(null);
@@ -206,8 +245,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, [fetchBackendProfile]);
+    return () => {
+      isMounted = false;
+      clearTimeout(safetyTimer);
+      subscription.unsubscribe();
+    };
+  }, [createFallbackProfile, fetchBackendProfile]);
 
   // ── Login ────────────────────────────────────────────────────────────────
   const login = useCallback(
@@ -215,7 +258,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setError(null);
 
       if (!isSupabaseConfigured) {
-        setProfile({ ...DEV_PROFILE, email, full_name: email.split("@")[0] });
+        const devProfile = { ...DEV_PROFILE, email, full_name: email.split("@")[0] };
+        setProfile(devProfile);
         setStatus("authenticated");
         return { error: null };
       }
@@ -252,12 +296,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setError(null);
 
       if (!isSupabaseConfigured) {
-        setProfile({
+        const devProfile = {
           ...DEV_PROFILE,
           email,
           role: role as UserRole,
           full_name: fullName || "New Operator",
-        });
+        };
+        setProfile(devProfile);
         setStatus("authenticated");
         return { error: null };
       }

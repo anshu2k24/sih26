@@ -6,9 +6,20 @@
 
 const SERVER_KEY = 'nwis_server_url';
 function getDefaultServer(): string {
-  if (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-    const proto = window.location.protocol === 'https:' ? 'https:' : 'http:';
-    return `${proto}//${window.location.hostname}:8000`;
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location.hostname) {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return `${window.location.protocol}//${host}:8000`;
+    }
+    // LAN IP address (e.g. 192.168.1.16)
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host)) {
+      return `${window.location.protocol}//${host}:8000`;
+    }
+    // Public cloud deployment (e.g. vercel.app) -> fall back to Render production backend
+    return 'https://ertmac-backend.onrender.com';
   }
   return 'http://127.0.0.1:8000';
 }

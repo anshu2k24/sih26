@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import type { WellItem } from "../types/api";
-import type { SensorRecord, StreamConnectionStatus } from "../types/sensor";
+import type { SensorRecord, StreamConnectionStatus, IncidentFeedRow } from "../types/sensor";
 import type { MLStatusState } from "../types/ml";
 import { fetchWells } from "../services/api";
 import { useSensorStream } from "../hooks/useSensorStream";
@@ -9,16 +9,21 @@ interface ActiveWellContextType {
   wells: WellItem[];
   selectedWell: string;
   setSelectedWell: (wellId: string) => void;
+  refreshWells: () => Promise<void>;
   status: StreamConnectionStatus;
   isStreaming: boolean;
+  speed: number;
+  setSpeed: (speed: number) => Promise<boolean>;
   startStream: (wellId?: string, speed?: number) => Promise<boolean>;
   pauseStream: () => Promise<boolean>;
+  resetStream: (startMd?: number) => Promise<boolean>;
   currentMd: number;
   tvd: number | null;
   lastTimestamp: string;
   samplesReceived: number;
   latestSensor: SensorRecord | null;
   history: SensorRecord[];
+  incidentFeed: IncidentFeedRow[];
   mlState: MLStatusState;
 }
 
@@ -33,15 +38,21 @@ export const ActiveWellProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     _setSelectedWell(wellId);
   };
 
-  useEffect(() => {
-    fetchWells().then((data) => {
-      // Store EVERY well returned by the backend — no slicing, no filtering.
-      console.log(`[ActiveWellContext] Total wells received: ${data.length}`);
+  const refreshWells = async () => {
+    try {
+      const data = await fetchWells();
+      console.log(`[ActiveWellContext] Refreshed wells: ${data.length}`);
       setWells(data);
       if (data.length > 0 && !data.some((w) => w.well_id === selectedWell)) {
         setSelectedWell(data[0].well_id);
       }
-    });
+    } catch (e) {
+      console.error("[ActiveWellContext] Failed to refresh wells:", e);
+    }
+  };
+
+  useEffect(() => {
+    refreshWells();
   }, []);
 
   const streamState = useSensorStream(selectedWell);
@@ -52,6 +63,7 @@ export const ActiveWellProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         wells,
         selectedWell,
         setSelectedWell,
+        refreshWells,
         ...streamState,
       }}
     >

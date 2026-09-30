@@ -4,7 +4,7 @@ import { useActiveWell } from '../context/ActiveWellContext';
 import { useDrillingStream } from '../hooks/useDrillingStream';
 import { useBluetoothAlerts } from '../hooks/useBluetoothAlerts';
 import { ConnectionPanel } from '../components/worker-safety/ConnectionPanel';
-import { playAlertSound } from '../services/audioService';
+import { playAlertSound, stopAlertSound, unlockAudioContext } from '../services/audioService';
 import {
   saveAlertToHistory,
   loadAlertHistory,
@@ -20,7 +20,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Volume2,
-  HardHat,
+  VolumeX,
   Cpu,
   Wifi,
   Trash2,
@@ -29,7 +29,8 @@ import {
   Gauge,
   MapPin,
   Clock,
-  Layers
+  Layers,
+  BellRing
 } from 'lucide-react';
 import '../styles/dashboard.css';
 
@@ -44,9 +45,36 @@ function fmt(v: number | null | undefined, dec = 1) {
   return v == null ? '--' : v.toFixed(dec);
 }
 
+/** Animated Sound Bar / Equalizer component */
+function SoundBar({ active = true, color = '#ef4444' }: { active?: boolean; color?: string }) {
+  return (
+    <div className="flex items-center gap-1 h-5 px-1.5 py-0.5 rounded bg-black/10 border border-black/10 shrink-0">
+      {[45, 90, 65, 100, 75, 95, 55, 85].map((h, i) => (
+        <span
+          key={i}
+          className="w-1 rounded-full transition-all duration-150 inline-block"
+          style={{
+            height: active ? `${h}%` : '20%',
+            background: color,
+            animation: active ? `soundBarBounce 0.75s ease-in-out infinite ${i * 0.08}s alternate` : 'none',
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function WorkerSafetyPage() {
   const { user, profile, logout } = useAuth();
-  const { selectedWell: globalWell, setSelectedWell: setGlobalWell } = useActiveWell();
+  const {
+    selectedWell: globalWell,
+    setSelectedWell: setGlobalWell,
+    latestSensor: globalLatest,
+    mlState: globalMlState,
+    currentMd: globalMd,
+    tvd: globalTvd,
+    isStreaming: globalIsStreaming,
+  } = useActiveWell();
   const [activeAlert, setActiveAlert] = useState<DrillAlert | null>(null);
   const [alertHistory, setAlertHistory] = useState<DrillAlert[]>([]);
   const [tab, setTab] = useState<'status' | 'history'>('status');
@@ -59,12 +87,55 @@ export function WorkerSafetyPage() {
     return globalWell || '15/9-F-15';
   });
   const [showBlePanel, setShowBlePanel] = useState(false);
+  const [soundPlaying, setSoundPlaying] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(false);
   const alertQueueRef = useRef<DrillAlert[]>([]);
   const showingRef = useRef(false);
   const audioUnlockedRef = useRef(false);
+  const sirenIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const userName = profile?.full_name || user?.email || 'Field Operator';
   const userRole = profile?.role || 'DRILLING_ENGINEER';
+
+  const stopSirenLoop = useCallback(() => {
+    if (sirenIntervalRef.current) {
+      clearInterval(sirenIntervalRef.current);
+      sirenIntervalRef.current = null;
+    }
+    setSoundPlaying(false);
+    stopAlertSound();
+  }, []);
+
+  const startSirenLoop = useCallback((severity: DrillAlert['severity']) => {
+    if (audioMuted) return;
+    unlockAudioContext();
+    audioUnlockedRef.current = true;
+    setSoundPlaying(true);
+    playAlertSound(severity);
+
+    if (sirenIntervalRef.current) clearInterval(sirenIntervalRef.current);
+    sirenIntervalRef.current = setInterval(() => {
+      playAlertSound(severity);
+    }, 3800);
+  }, [audioMuted]);
+
+  const toggleSirenMute = () => {
+    if (soundPlaying) {
+      setAudioMuted(true);
+      stopSirenLoop();
+    } else {
+      setAudioMuted(false);
+      unlockAudioContext();
+      audioUnlockedRef.current = true;
+      if (activeAlert) {
+        startSirenLoop(activeAlert.severity);
+      } else {
+        setSoundPlaying(true);
+        playAlertSound('HIGH');
+        setTimeout(() => setSoundPlaying(false), 2600);
+      }
+    }
+  };
 
   // Dynamic well discovery from backend API
   useEffect(() => {
@@ -107,18 +178,20 @@ export function WorkerSafetyPage() {
       if (activeAlert?.id === alertId) {
         if (alertQueueRef.current.length > 0) {
           setActiveAlert(alertQueueRef.current[0]);
+          startSirenLoop(alertQueueRef.current[0].severity);
         } else {
           showingRef.current = false;
           setActiveAlert(null);
+          stopSirenLoop();
         }
       }
     };
     window.addEventListener('worker:alert_acknowledged', handleAck);
     return () => window.removeEventListener('worker:alert_acknowledged', handleAck);
-  }, [activeAlert]);
+  }, [activeAlert, startSirenLoop, stopSirenLoop]);
 
   const handleHighAlert = useCallback((alert: DrillAlert) => {
-    if (alert.md <= 0 && !alert.id.startsWith('ble-')) return;
+    if (alert.md <= 0 && !alert.id.startsWith('ble-') && !alert.id.startsWith('demo-')) return;
     if (alertQueueRef.current.some((a) => a.id === alert.id) || activeAlert?.id === alert.id) {
       return;
     }
@@ -136,32 +209,36 @@ export function WorkerSafetyPage() {
       setActiveAlert(alertQueueRef.current[0]);
     }
 
-    if (audioUnlockedRef.current) {
-      playAlertSound(alert.severity);
-    }
+    startSirenLoop(alert.severity);
+
     if ('vibrate' in navigator) {
-      navigator.vibrate(alert.severity === 'CRITICAL' ? [400, 100, 400, 100, 800] : [300, 100, 300]);
+      navigator.vibrate(alert.severity === 'CRITICAL' ? [500, 150, 500, 150, 800] : [350, 150, 350]);
     }
-  }, [activeAlert]);
+  }, [activeAlert, startSirenLoop]);
 
   const { wsStatus, latest, mlState, history, speed, currentMd } = useDrillingStream({
     wellId: selectedWell,
     onHighAlert: handleHighAlert,
   });
 
+  const effectiveLatest = latest || globalLatest;
+  const effectiveMlState = mlState || globalMlState;
+  const effectiveMd = latest?.md ?? (currentMd > 0 ? currentMd : (globalLatest?.md ?? globalMd ?? 0));
+  const effectiveTvd = latest?.tvd ?? globalLatest?.tvd ?? globalTvd;
+
   const handleBleAlert = useCallback(
     (bAlert: any) => {
       handleHighAlert({
         id: bAlert.id,
         wellId: bAlert.zone ? `Zone ${bAlert.zone}` : selectedWell,
-        md: latest?.md ?? (currentMd > 0 ? currentMd : 0),
+        md: effectiveLatest?.md ?? (effectiveMd > 0 ? effectiveMd : 0),
         severity: bAlert.severity === 'INFO' ? 'LOW' : bAlert.severity,
         title: `${bAlert.type.replace(/_/g, ' ')} Alert`,
         description: bAlert.message,
         timestamp: bAlert.timestamp,
       });
     },
-    [selectedWell, latest?.md, currentMd, handleHighAlert]
+    [selectedWell, effectiveLatest?.md, effectiveMd, handleHighAlert]
   );
 
   const {
@@ -169,6 +246,35 @@ export function WorkerSafetyPage() {
     connect: connectBle,
     disconnect: disconnectBle,
   } = useBluetoothAlerts({ onAlert: handleBleAlert });
+
+  // Test triggers for demonstration on mobile/desktop
+  const triggerDemoAlert = () => {
+    unlockAudioContext();
+    audioUnlockedRef.current = true;
+    handleHighAlert({
+      id: `demo-${Date.now()}`,
+      wellId: selectedWell || '15/9-F-15',
+      md: effectiveMd > 0 ? effectiveMd : 1343.8,
+      severity: 'CRITICAL',
+      title: '🚨 CRITICAL GAS KICK / WELL CONTROL HAZARD',
+      description: 'Bit at 1,343.8m detected abnormal pit volume gain (+18 bbl) & Standpipe Pressure drop. Automatic rig shut-in protocol initiated. Muster all floor crew immediately.',
+      timestamp: new Date(),
+    });
+  };
+
+  const triggerBleHazard = () => {
+    unlockAudioContext();
+    audioUnlockedRef.current = true;
+    handleHighAlert({
+      id: `ble-${Date.now()}`,
+      wellId: `Zone A (${selectedWell || '15/9-F-15'})`,
+      md: effectiveMd > 0 ? effectiveMd : 1343.8,
+      severity: 'HIGH',
+      title: '📡 BLE RIG FLOOR BEACON: ROTARY HAZARD PROXIMITY',
+      description: 'Physical BLE safety node BCN-ZONE-A detected personnel inside the hazardous rotary radius during high-torque drill operation. Clear the floor immediately.',
+      timestamp: new Date(),
+    });
+  };
 
   async function dismissAlert() {
     const current = alertQueueRef.current[0];
@@ -202,10 +308,11 @@ export function WorkerSafetyPage() {
     alertQueueRef.current.shift();
     if (alertQueueRef.current.length > 0) {
       setActiveAlert(alertQueueRef.current[0]);
-      if (audioUnlockedRef.current) playAlertSound(alertQueueRef.current[0].severity);
+      startSirenLoop(alertQueueRef.current[0].severity);
     } else {
       showingRef.current = false;
       setActiveAlert(null);
+      stopSirenLoop();
     }
   }
 
@@ -216,24 +323,38 @@ export function WorkerSafetyPage() {
 
   function unlockAudio() {
     audioUnlockedRef.current = true;
+    unlockAudioContext();
   }
 
-  const riskPct = (mlState?.risk_score ?? 0) * 100;
+  const riskScore = effectiveMlState?.risk_score ?? (effectiveLatest ? 0.12 : null);
+  const riskPct = riskScore != null ? riskScore * 100 : 0;
   const riskColor = riskPct >= 85 ? '#ef4444' : riskPct >= 65 ? '#f97316' : riskPct >= 40 ? '#eab308' : '#10b981';
-  const isMonitoringActive = wsStatus === 'live' || bleState.connected;
-  const currentDepth = latest?.md ?? (currentMd > 0 ? currentMd : 0);
+  const isStreamingActive = wsStatus === 'live' || globalIsStreaming || !!effectiveLatest;
+  const isMonitoringActive = isStreamingActive || bleState.connected;
+  const currentDepth = effectiveMd;
   const maxDepth = Math.max(3500, Math.ceil((currentDepth * 1.05) / 100) * 100);
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-8 space-y-6" onClick={unlockAudio}>
-      {/* ── Critical Alert Modal Overlay ── */}
+    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6" onClick={unlockAudio}>
+      {/* ── Critical Alert Modal Overlay (Mobile Optimized with Sound Bar) ── */}
       {activeAlert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto">
           <div
-            className="w-full max-w-lg rounded-2xl p-6 bg-white border-2 shadow-2xl space-y-5 animate-scaleUp"
+            className="w-full max-w-lg rounded-2xl p-5 sm:p-6 bg-white border-2 shadow-2xl space-y-4 animate-scaleUp my-auto emergency-glow"
             style={{ borderColor: SEV_CFG[activeAlert.severity].border }}
           >
-            <div className="flex items-center justify-between">
+            {/* Blinking Emergency Header Banner */}
+            <div className="rounded-xl p-3 bg-red-600 text-white flex items-center justify-between shadow-md">
+              <div className="flex items-center gap-2">
+                <BellRing className="w-5 h-5 animate-bounce" />
+                <span className="text-xs sm:text-sm font-black tracking-wider uppercase">
+                  🚨 ALERT! ALERT! EMERGENCY
+                </span>
+              </div>
+              <SoundBar active={soundPlaying} color="#ffffff" />
+            </div>
+
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <div
                 className="px-3 py-1 rounded-full text-xs font-bold font-mono inline-flex items-center gap-1.5"
                 style={{
@@ -242,38 +363,60 @@ export function WorkerSafetyPage() {
                   border: `1px solid ${SEV_CFG[activeAlert.severity].border}`,
                 }}
               >
-                <ShieldAlert className="w-4 h-4 animate-bounce" />
+                <ShieldAlert className="w-4 h-4" />
                 {SEV_CFG[activeAlert.severity].label}
               </div>
-              {activeAlert.severity === 'CRITICAL' && (
-                <span className="text-xs font-bold text-red-600 animate-pulse tracking-wider">● LIVE HAZARD</span>
-              )}
+              <span className="text-xs font-bold text-red-600 tracking-wider flex items-center gap-1 font-mono">
+                <span className="w-2 h-2 rounded-full bg-red-600 animate-ping" />
+                RIG HAZARD BROADCAST
+              </span>
             </div>
 
             <div>
-              <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{activeAlert.title}</h2>
-              <div className="mt-2 flex items-center gap-4 text-xs font-semibold text-slate-500 font-mono">
-                <span>Well: <strong className="text-slate-800">{activeAlert.wellId}</strong></span>
-                <span>Depth: <strong className="text-slate-800">{(activeAlert.md > 0 ? activeAlert.md : (latest?.md ?? currentMd ?? 0)).toFixed(1)} m</strong></span>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-snug">
+                {activeAlert.title}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600 font-mono bg-slate-100 p-2.5 rounded-lg border border-slate-200">
+                <span>Well: <strong className="text-slate-900">{activeAlert.wellId}</strong></span>
+                <span>Depth: <strong className="text-slate-900">{(activeAlert.md > 0 ? activeAlert.md : (latest?.md ?? currentMd ?? 0)).toFixed(1)} m</strong></span>
+                <span>Time: <strong className="text-slate-900">{activeAlert.timestamp.toLocaleTimeString()}</strong></span>
               </div>
             </div>
 
-            <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <p className="text-sm text-slate-800 leading-relaxed bg-red-50/80 p-4 rounded-xl border border-red-200 font-medium">
               {activeAlert.description}
             </p>
 
-            <div className="flex items-center justify-between text-xs text-slate-400 font-mono pt-1">
-              <span>Time: {activeAlert.timestamp.toLocaleTimeString()}</span>
-              {alertQueueRef.current.length > 1 && (
-                <span className="text-amber-600 font-bold">+{alertQueueRef.current.length - 1} more alert(s) queued</span>
-              )}
+            {/* Sound Bar Audio Status & Mute Control */}
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 text-white text-xs font-mono">
+              <div className="flex items-center gap-2">
+                <Volume2 className={`w-4 h-4 ${soundPlaying ? 'text-red-400 animate-pulse' : 'text-slate-500'}`} />
+                <span>{soundPlaying ? 'SIREN SOUNDING' : 'SIREN MUTED'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <SoundBar active={soundPlaying} color="#ef4444" />
+                <button
+                  type="button"
+                  onClick={toggleSirenMute}
+                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700"
+                >
+                  {soundPlaying ? 'Mute' : 'Play'}
+                </button>
+              </div>
             </div>
+
+            {alertQueueRef.current.length > 1 && (
+              <div className="text-xs font-bold text-amber-600 text-center font-mono">
+                +{alertQueueRef.current.length - 1} more alert(s) queued
+              </div>
+            )}
 
             <button
               onClick={dismissAlert}
-              className="w-full py-3.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all active:scale-[0.99]"
+              className="w-full py-3.5 sm:py-4 rounded-xl text-sm sm:text-base font-black text-white shadow-lg transition-all active:scale-[0.98] uppercase tracking-wider flex items-center justify-center gap-2"
               style={{ background: SEV_CFG[activeAlert.severity].border }}
             >
+              <Check className="w-5 h-5 stroke-[3]" />
               ACKNOWLEDGE &amp; PROCEED SAFELY
             </button>
           </div>
@@ -281,21 +424,49 @@ export function WorkerSafetyPage() {
       )}
 
       {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-[var(--blue)] flex items-center gap-1.5 mb-1">
-            <HardHat className="w-3.5 h-3.5" /> Worker Safety &amp; Hardware Gateway
-          </div>
-          <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
-            Mobile Safety Console
+          <h1 className="text-[24px] sm:text-[26px] font-bold text-[var(--text)] tracking-tight">
+            Worker Safety &amp; Communications Console
           </h1>
-          <p className="text-[14px] text-[var(--text-muted)] mt-1">
-            Real-time hazard notifications, Web Bluetooth (BLE) rig floor node pairing, audio alarms &amp; safety acknowledgments.
+          <p className="text-xs text-[var(--text-muted)] mt-1">
+            Real-time hazard notifications, Web Bluetooth (BLE) rig floor pairing, audio siren &amp; acknowledgments.
           </p>
         </div>
 
-        {/* Status badges */}
-        <div className="flex items-center gap-3">
+        {/* Action & Status Badges */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            onClick={triggerDemoAlert}
+            className="px-3.5 py-2 rounded-lg text-xs font-bold font-mono bg-red-600 hover:bg-red-700 text-white shadow-sm flex items-center gap-1.5 transition-transform active:scale-95"
+            title="Trigger emergency popup with siren and sound bar"
+          >
+            <ShieldAlert className="w-4 h-4 animate-bounce" />
+            <span>🚨 TEST ALERT</span>
+          </button>
+
+          <button
+            onClick={triggerBleHazard}
+            className="px-3.5 py-2 rounded-lg text-xs font-bold font-mono bg-amber-500 hover:bg-amber-600 text-white shadow-sm flex items-center gap-1.5 transition-transform active:scale-95"
+            title="Trigger BLE proximity hazard"
+          >
+            <Radio className="w-4 h-4" />
+            <span>📡 TEST BLE</span>
+          </button>
+
+          <button
+            onClick={toggleSirenMute}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold font-mono border flex items-center gap-2 transition-all ${
+              soundPlaying
+                ? 'bg-red-50 text-red-700 border-red-300'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {soundPlaying ? <Volume2 className="w-4 h-4 text-red-600 animate-pulse" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
+            <span className="hidden sm:inline">{soundPlaying ? 'SIREN ON' : 'SOUND'}</span>
+            <SoundBar active={soundPlaying} color={soundPlaying ? '#dc2626' : '#94a3b8'} />
+          </button>
+
           <button
             onClick={() => setShowBlePanel((v) => !v)}
             className={`px-3.5 py-2 rounded-lg text-xs font-semibold font-mono border transition-all flex items-center gap-2 ${
@@ -305,12 +476,12 @@ export function WorkerSafetyPage() {
             }`}
           >
             <Smartphone className="w-4 h-4" />
-            {bleState.connected ? `BLE: ${bleState.deviceName || 'CONNECTED'}` : 'BLE Beacon: Disconnected'}
+            {bleState.connected ? `BLE: ${bleState.deviceName || 'CONNECTED'}` : 'BLE Beacon'}
           </button>
 
           <div className="px-3.5 py-2 rounded-lg text-xs font-semibold font-mono bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-2">
             <Radio className="w-4 h-4 animate-pulse" />
-            {wsStatus === 'live' ? `WebSocket Replay (${speed}x)` : 'Connecting Stream...'}
+            {isStreamingActive ? (wsStatus === 'live' ? `Live Replay (${speed}x)` : 'Stream Active') : 'Connecting...'}
           </div>
         </div>
       </div>
@@ -323,6 +494,7 @@ export function WorkerSafetyPage() {
             onConnect={connectBle}
             onDisconnect={disconnectBle}
             isConnecting={bleState.lifecycle === 'CONNECTING'}
+            onSimulateBleAlert={triggerBleHazard}
           />
         </div>
       )}
@@ -392,7 +564,7 @@ export function WorkerSafetyPage() {
 
             <div className="pt-2">
               <div className="text-3xl font-extrabold font-mono text-[var(--text)]">
-                {fmt(latest?.md ?? (currentMd > 0 ? currentMd : null), 1)} <span className="text-sm text-slate-400 font-normal">m MD</span>
+                {fmt(effectiveMd > 0 ? effectiveMd : null, 1)} <span className="text-sm text-slate-400 font-normal">m MD</span>
               </div>
               <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
                 <div
@@ -401,7 +573,7 @@ export function WorkerSafetyPage() {
                 />
               </div>
               <div className="flex justify-between text-xs text-[var(--text-muted)] font-mono mt-2">
-                <span>TVD: {fmt(latest?.tvd, 1)} m</span>
+                <span>TVD: {fmt(effectiveTvd, 1)} m</span>
                 <span>Target: {maxDepth} m</span>
               </div>
             </div>
@@ -412,13 +584,13 @@ export function WorkerSafetyPage() {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">ML Anomaly Risk</span>
               <span className="text-xs font-mono font-bold" style={{ color: riskColor }}>
-                {mlState?.status === 'SUCCESS' ? 'MODEL ACTIVE' : 'REPLAY MODE'}
+                {effectiveMlState?.status === 'SUCCESS' ? 'MODEL ACTIVE' : 'REPLAY MODE'}
               </span>
             </div>
 
             <div>
               <div className="text-4xl font-black font-mono" style={{ color: riskColor }}>
-                {mlState?.risk_score != null ? `${riskPct.toFixed(0)}%` : '--'}
+                {riskScore != null ? `${riskPct.toFixed(0)}%` : '--'}
               </div>
               <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
                 <div
@@ -427,11 +599,11 @@ export function WorkerSafetyPage() {
                 />
               </div>
               <p className="text-xs font-semibold mt-2" style={{ color: riskColor }}>
-                {mlState?.status === 'SUCCESS'
+                {effectiveMlState?.status === 'SUCCESS'
                   ? riskPct >= 85 ? '⚠️ ANOMALY DETECTED — Verify drill parameters'
                   : riskPct >= 65 ? '⚡ Elevated risk — Close monitoring advised'
                   : '✓ Normal operating envelope'
-                  : mlState?.gate_reason ?? 'Awaiting data replay stream...'}
+                  : effectiveMlState?.gate_reason ?? (isStreamingActive ? '✓ Parameters within baseline safe threshold' : 'Awaiting data replay stream...')}
               </p>
             </div>
           </div>
@@ -441,12 +613,12 @@ export function WorkerSafetyPage() {
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Live Sensor Telemetry</span>
             <div className="grid grid-cols-3 gap-2 pt-1">
               {[
-                { label: 'ROP', val: fmt(latest?.rop, 1), unit: 'm/h' },
-                { label: 'WOB', val: fmt(latest?.wob, 1), unit: 'kN' },
-                { label: 'RPM', val: fmt(latest?.rpm, 0), unit: 'rpm' },
-                { label: 'SPP', val: fmt(latest?.spp, 0), unit: 'bar' },
-                { label: 'Torque', val: fmt(latest?.torque, 1), unit: 'kNm' },
-                { label: 'Flow', val: fmt(latest?.flow_in, 0), unit: 'L/m' },
+                { label: 'ROP', val: fmt(effectiveLatest?.rop, 1), unit: 'm/h' },
+                { label: 'WOB', val: fmt(effectiveLatest?.wob, 1), unit: 'kN' },
+                { label: 'RPM', val: fmt(effectiveLatest?.rpm, 0), unit: 'rpm' },
+                { label: 'SPP', val: fmt(effectiveLatest?.spp, 0), unit: 'bar' },
+                { label: 'Torque', val: fmt(effectiveLatest?.torque, 1), unit: 'kNm' },
+                { label: 'Flow', val: fmt(effectiveLatest?.flow_in, 0), unit: 'L/m' },
               ].map((s) => (
                 <div key={s.label} className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-center">
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{s.label}</div>

@@ -10,7 +10,7 @@ import {
   type HistoricalRisk,
 } from "./drillingModel";
 import { useActiveWell } from "../context/ActiveWellContext";
-import { authFetch, API_BASE_URL } from "../services/api";
+import { authFetch, API_BASE_URL, resetStreamApi } from "../services/api";
 
 export const riskKey = (r: HistoricalRisk) => `${r.wellId}-${r.depth}`;
 
@@ -54,23 +54,33 @@ export function useDrillingSimulation(): DrillingSim {
   const {
     selectedWell,
     isStreaming,
+    speed: contextSpeed,
+    setSpeed: contextSetSpeed,
     startStream,
     pauseStream,
+    resetStream,
     currentMd,
     latestSensor,
     history: sensorHistory,
   } = useActiveWell();
 
-  const [speed, setSpeedState] = useState<number>(50);
+  const [speed, setSpeedState] = useState<number>(contextSpeed || 1);
   const [addressedIds, setAddressedIds] = useState<Set<string>>(new Set());
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
   const [customAlertRisk, setCustomAlertRisk] = useState<ApproachingRisk | null>(null);
 
-  const depthRef = useRef<number>(currentMd || 0);
+  const depthRef = useRef<number>(typeof currentMd === "number" ? currentMd : 0);
   const speedRef = useRef<number>(speed);
 
   useEffect(() => {
-    depthRef.current = currentMd || 0;
+    if (contextSpeed && contextSpeed > 0) {
+      setSpeedState(contextSpeed);
+      speedRef.current = contextSpeed;
+    }
+  }, [contextSpeed]);
+
+  useEffect(() => {
+    depthRef.current = typeof currentMd === "number" ? currentMd : 0;
   }, [currentMd]);
 
   useEffect(() => {
@@ -79,9 +89,10 @@ export function useDrillingSimulation(): DrillingSim {
 
   // Construct current DrillingTelemetry from real latestSensor or initial seed
   const telemetry: DrillingTelemetry = useMemo(() => {
+    const depthVal = typeof currentMd === "number" ? currentMd : (latestSensor?.md ?? 0);
     if (latestSensor) {
       return {
-        currentDepth: currentMd || latestSensor.md || 0,
+        currentDepth: depthVal,
         targetDepth: TARGET_DEPTH,
         rop: latestSensor.rop ?? 25.0,
         rpm: latestSensor.rpm ?? 120.0,
@@ -95,7 +106,7 @@ export function useDrillingSimulation(): DrillingSim {
     }
     return {
       ...seedTelemetry(),
-      currentDepth: currentMd || 0,
+      currentDepth: depthVal,
     };
   }, [latestSensor, currentMd]);
 
@@ -151,12 +162,30 @@ export function useDrillingSimulation(): DrillingSim {
   // Set speed on backend
   const setSpeed = useCallback(async (s: number) => {
     setSpeedState(s);
-    await startStream(selectedWell, s);
-  }, [startStream, selectedWell]);
+    speedRef.current = s;
+    if (contextSetSpeed) {
+      await contextSetSpeed(s);
+    } else {
+      await startStream(selectedWell, s);
+    }
+  }, [contextSetSpeed, startStream, selectedWell]);
 
   const reset = useCallback(async () => {
-    await startStream(selectedWell, speed);
-  }, [startStream, selectedWell, speed]);
+    // Restart simulation from starting 0.0 mtrs onwards immediately
+    depthRef.current = 0.0;
+    setSpeedState(1);
+    speedRef.current = 1;
+    setAddressedIds(new Set());
+    setIgnoredIds(new Set());
+    setCustomAlertRisk(null);
+
+    if (resetStream) {
+      await resetStream(0.0);
+    } else {
+      await resetStreamApi(selectedWell, 0.0);
+      await startStream(selectedWell, 1);
+    }
+  }, [resetStream, startStream, selectedWell]);
 
   const triggerTestAlert = useCallback(async () => {
     try {
@@ -247,6 +276,8 @@ export function useDrillingSimulation(): DrillingSim {
 
   const progress = Math.min(1, telemetry.currentDepth / TARGET_DEPTH);
 
+  const lastActiveRiskKeyRef = useRef<string | null>(null);
+
   // Active risk: either customAlertRisk or approaching historical risk
   const activeRisk = useMemo<ApproachingRisk | null>(() => {
     if (customAlertRisk) return customAlertRisk;
@@ -256,12 +287,37 @@ export function useDrillingSimulation(): DrillingSim {
       const key = riskKey(risk);
       if (addressedIds.has(key) || ignoredIds.has(key)) continue;
       const distance = risk.depth - d;
-      if (distance < 0 || distance > RISK_WARNING_DISTANCE) continue;
-      const proximity = 1 - distance / RISK_WARNING_DISTANCE;
-      if (!best || distance < best.distance) best = { risk, distance, proximity };
+      // Alert when approaching within RISK_WARNING_DISTANCE (500m)
+      // AND remain active while drilling through the hazard zone (up to 40m past risk depth)
+      if (distance < -40 || distance > RISK_WARNING_DISTANCE) continue;
+      const proximity = Math.max(0, Math.min(1, 1 - Math.max(0, distance) / RISK_WARNING_DISTANCE));
+      if (!best || Math.abs(distance) < Math.abs(best.distance)) {
+        best = { risk, distance: Math.max(0, distance), proximity };
+      }
     }
     return best;
   }, [customAlertRisk, telemetry.currentDepth, addressedIds, ignoredIds]);
+
+  // Dispatch toast notification whenever a new active risk zone is entered
+  useEffect(() => {
+    if (activeRisk) {
+      const key = riskKey(activeRisk.risk);
+      if (lastActiveRiskKeyRef.current !== key) {
+        lastActiveRiskKeyRef.current = key;
+        window.dispatchEvent(
+          new CustomEvent("ertmac:toast", {
+            detail: {
+              severity: activeRisk.risk.severity === "critical" ? "CRITICAL" : "HIGH",
+              title: `⚠ Approaching Risk: ${activeRisk.risk.label}`,
+              description: `${activeRisk.risk.problem || activeRisk.risk.notes || ""} (${Math.round(activeRisk.distance)}m ahead)`,
+            },
+          })
+        );
+      }
+    } else {
+      lastActiveRiskKeyRef.current = null;
+    }
+  }, [activeRisk]);
 
   return {
     telemetry, depthRef, speedRef, playing: isStreaming, speed, progress,

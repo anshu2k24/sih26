@@ -5,7 +5,7 @@ telemetry stream settings, and notification recipient email configuration.
 """
 
 import os
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 _SYSTEM_SETTINGS: Dict[str, Any] = {
     "search_radius_km_default": 5.0,
@@ -38,7 +38,7 @@ def update_system_settings(updates: Dict[str, Any]) -> Dict[str, Any]:
     return get_system_settings()
 
 
-def get_notification_recipient_email(user_email: str = None) -> str:
+def get_notification_recipient_email(user_email: Optional[str] = None) -> str:
     """Returns the configured notification recipient email address, routing to login user if enabled."""
     if _SYSTEM_SETTINGS.get("send_to_login_account", True) and user_email:
         return user_email

@@ -116,11 +116,41 @@ export function playAllClear() {
 
 /** Dispatch the right sound for a given ML risk score / severity label */
 export function playAlertSound(severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO') {
-  switch (severity) {
-    case 'CRITICAL': playAmbulanceSiren(4); break;
-    case 'HIGH':     playFireAlarm(6);      break;
-    case 'MEDIUM':   playWarningBeep();     break;
-    case 'INFO':     playAllClear();        break;
-    default: break;
+  try {
+    const ctx = getCtx();
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    switch (severity) {
+      case 'CRITICAL': playAmbulanceSiren(4); break;
+      case 'HIGH':     playFireAlarm(6);      break;
+      case 'MEDIUM':   playWarningBeep();     break;
+      case 'INFO':     playAllClear();        break;
+      default: break;
+    }
+  } catch (e) {
+    console.warn('[AudioAlert] Failed to trigger sound:', e);
+  }
+}
+
+export function stopAlertSound() {
+  try {
+    if (audioCtx && audioCtx.state === 'running') {
+      audioCtx.suspend();
+    }
+  } catch (e) {
+    console.warn('[AudioAlert] Failed to stop audio:', e);
+  }
+}
+
+export function unlockAudioContext(): boolean {
+  try {
+    const ctx = getCtx();
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    return true;
+  } catch {
+    return false;
   }
 }

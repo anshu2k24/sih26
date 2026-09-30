@@ -82,7 +82,24 @@ class ApplicationStateManager:
             results.append(item)
         return results
 
+    def register_new_well(self, well_id: str, meta: Optional[Dict[str, Any]] = None) -> None:
+        """Dynamically registers a newly parsed well into available wells and geospatial metadata."""
+        if not well_id or well_id.strip().lower() in ["unknown-well", "unknown well", "n/a", "none"]:
+            return
+        w_clean = well_id.strip()
+        if not hasattr(self, "available_wells") or self.available_wells is None:
+            self.available_wells = []
+        if w_clean not in self.available_wells:
+            self.available_wells.append(w_clean)
+        if meta:
+            if not self.coords_metadata:
+                self.coords_metadata = {}
+            existing = self.coords_metadata.get(w_clean, {})
+            existing.update(meta)
+            self.coords_metadata[w_clean] = existing
+
     def get_well_state(self, well_id: str) -> Dict[str, Any]:
+        """Returns the current real-time streaming state, latest sensor record, and ML gate info for a well."""
         st = self.stream_client.get_state()
         is_same = (st["well_id"] == well_id)
         is_streaming = st.get("is_streaming", False) and is_same

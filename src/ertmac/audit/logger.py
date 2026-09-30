@@ -161,7 +161,9 @@ class AuditService:
 
             db.table("audit_logs").insert(evt.to_db_dict()).execute()
         except Exception as e:
-            logger.warning(f"[AUDIT] Supabase persistence failed (in-memory fallback): {e}")
+            if not getattr(self, "_table_warned", False):
+                logger.info(f"[AUDIT] Supabase audit_logs table not active (using in-memory audit store): {e}")
+                self._table_warned = True
 
     def get_events(
         self,

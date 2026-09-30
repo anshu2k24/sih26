@@ -8,7 +8,7 @@ import type { AlertItem, AlertNoteItem } from "../types/api";
 import {
   ShieldAlert, RefreshCw, X, UserCheck, Search,
   MessageSquare, CheckCircle2, AlertOctagon, Clock, Send, AlertTriangle, Filter,
-  Bell, Check
+  Check
 } from "lucide-react";
 
 function getSeverityBadgeStyle(sev: string) {
@@ -112,15 +112,9 @@ export const AlertsPage: React.FC = () => {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-6">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-[var(--blue)] flex items-center gap-1.5 mb-1">
-            <Bell className="w-3.5 h-3.5" /> Operations Record &amp; Safety
-          </div>
           <h1 className="text-[26px] font-bold text-[var(--text)] tracking-tight">
-            Alerts &amp; Incident Dispatch
+            Alert &amp; Incident Management
           </h1>
-          <p className="text-[14px] text-[var(--text-muted)] mt-1">
-            Real-time severity classification, acknowledgment workflow &amp; audit tracking for {selectedWell || "all active wells"}.
-          </p>
         </div>
 
         <button

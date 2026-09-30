@@ -1,10 +1,43 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Bell, LogOut, User, Menu, X, Search, MapPin } from "lucide-react";
+import { ChevronDown, Bell, DoorOpen, User, Menu, X, MapPin, LogIn } from "lucide-react";
 import { navItems, type NavItem } from "../../mock/nav";
 import { notifications } from "../../mock/alerts";
 import { useAuth } from "../../context/AuthContext";
 import { useActiveWell } from "../../context/ActiveWellContext";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+
+/* ── Site-wide zoom (A- / A / A+) — zooms the whole page (CSS `zoom`, not
+   just text) a little per click. A resets straight to 100%. Persisted so
+   it survives a reload. ── */
+const ZOOM_MIN = 70;
+const ZOOM_MAX = 150;
+const ZOOM_STEP = 10;
+const ZOOM_DEFAULT = 100;
+const ZOOM_KEY = "oris_zoom_pct";
+
+function applyZoom(pct: number) {
+  (document.documentElement.style as any).zoom = `${pct}%`;
+}
+
+function useTextSize() {
+  const [pct, setPct] = useState<number>(() => {
+    const stored = Number(localStorage.getItem(ZOOM_KEY));
+    return Number.isFinite(stored) && stored >= ZOOM_MIN && stored <= ZOOM_MAX ? stored : ZOOM_DEFAULT;
+  });
+
+  useEffect(() => {
+    applyZoom(pct);
+    localStorage.setItem(ZOOM_KEY, String(pct));
+  }, [pct]);
+
+  return {
+    pct,
+    decrease: () => setPct((p) => Math.max(ZOOM_MIN, p - ZOOM_STEP)),
+    reset: () => setPct(ZOOM_DEFAULT),
+    increase: () => setPct((p) => Math.min(ZOOM_MAX, p + ZOOM_STEP)),
+  };
+}
 
 /* ── Live IST clock for the utility strip ─────────────────────────────── */
 function useClock() {
@@ -18,6 +51,7 @@ function useClock() {
 
 const UtilityBar: React.FC = () => {
   const now = useClock();
+  const { pct, decrease, reset, increase } = useTextSize();
   const stamp = now.toLocaleString("en-IN", {
     day: "2-digit", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit", hour12: false,
@@ -25,17 +59,15 @@ const UtilityBar: React.FC = () => {
   });
   return (
     <div className="w-full bg-[#0f2a4a] text-white/90">
-      <div className="max-w-[1400px] mx-auto px-5 h-9 flex items-center justify-between text-[11px]">
-        <div className="flex items-center gap-2 tracking-wide">
-          <span className="hidden sm:inline text-white/70">Government · PSU Drilling Operations Portal</span>
-          <span className="sm:hidden text-white/70">ORIS Portal</span>
-        </div>
+      <div className="max-w-[1400px] mx-auto px-5 h-9 flex items-center justify-end text-[11px]">
         <div className="flex items-center gap-4">
           <span className="text-white/80 font-mono">As on {stamp} IST</span>
           <span className="hidden md:flex items-center gap-2 text-white/60">
-            <button className="hover:text-white transition-colors" title="Decrease text size">A-</button>
-            <button className="hover:text-white transition-colors" title="Default text size">A</button>
-            <button className="hover:text-white transition-colors" title="Increase text size">A+</button>
+            <button onClick={decrease} disabled={pct === ZOOM_MIN}
+              className="hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" title="Zoom out">A-</button>
+            <button onClick={reset} className={"hover:text-white transition-colors cursor-pointer " + (pct === ZOOM_DEFAULT ? "text-white font-bold" : "")} title="Reset zoom to 100%">A</button>
+            <button onClick={increase} disabled={pct === ZOOM_MAX}
+              className="hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" title="Zoom in">A+</button>
           </span>
         </div>
       </div>
@@ -65,7 +97,7 @@ const NavDropdown: React.FC<{ item: NavItem; onNavigate: () => void }> = ({ item
       <button
         onClick={() => setOpen((v) => !v)}
         className={
-          "inline-flex items-center gap-1 h-full px-3 py-2 text-[14px] font-medium rounded transition-colors " +
+          "inline-flex items-center gap-1 h-full px-3 py-2 text-[14px] font-medium rounded transition-colors whitespace-nowrap " +
           (childActive ? "text-[var(--blue)]" : "text-[var(--text)] hover:text-[var(--blue)]")
         }
       >
@@ -112,7 +144,7 @@ const NotificationsMenu: React.FC = () => {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="relative w-9 h-9 grid place-items-center rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--blue)] hover:border-[var(--border-strong)] transition-colors"
+        className="relative w-9 h-9 grid place-items-center rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--ok)] hover:border-[var(--ok)]/40 transition-colors"
         title="Notifications"
       >
         <Bell className="w-4.5 h-4.5" style={{ width: 18, height: 18 }} />
@@ -155,6 +187,7 @@ const NotificationsMenu: React.FC = () => {
 /* ── Profile ──────────────────────────────────────────────────────────── */
 const ProfileMenu: React.FC = () => {
   const [open, setOpen] = useState(false);
+  const [signOutHover, setSignOutHover] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { profile, user, logout } = useAuth();
   const navigate = useNavigate();
@@ -166,37 +199,30 @@ const ProfileMenu: React.FC = () => {
   }, []);
 
   const displayName = profile?.full_name || user?.email?.split("@")[0] || "Operator";
-  const displayEmail = user?.email || profile?.email || "operator@oris.gov.in";
-  const initials = (profile?.full_name ? profile.full_name.split(" ").map((w: string) => w[0]).join("") : displayEmail.slice(0, 2)).toUpperCase().slice(0, 2);
-  const displayRole = profile?.role || "DRILLING_ENGINEER";
 
   return (
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2.5 pl-1.5 pr-2.5 h-9 rounded-md border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+        title={displayName}
+        className="w-9 h-9 grid place-items-center rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--blue)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
       >
-        <span className="w-6 h-6 grid place-items-center rounded bg-[var(--navy)] text-white text-[11px] font-bold">
-          {initials}
-        </span>
-        <span className="hidden sm:flex flex-col items-start leading-tight">
-          <span className="text-[12.5px] font-semibold text-[var(--text)]">{displayName}</span>
-          <span className="text-[10.5px] text-[var(--text-faint)]">{displayRole}</span>
-        </span>
-        <ChevronDown className="w-3.5 h-3.5 text-[var(--text-faint)]" />
+        <User className="w-4.5 h-4.5" style={{ width: 18, height: 18 }} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full pt-2 w-64 z-50" style={{ animation: "oris-fade-in 120ms ease-out" }}>
+        <div className="absolute right-0 top-full pt-2 w-56 z-50" style={{ animation: "oris-fade-in 120ms ease-out" }}>
           <div className="bg-white border border-[var(--border)] rounded-md shadow-[0_16px_40px_rgba(16,32,58,0.14)] overflow-hidden">
             <div className="px-4 py-3 border-b border-[var(--border)]">
-              <div className="text-[13px] font-semibold text-[var(--text)]">{displayName}</div>
-              <div className="text-[11.5px] text-[var(--text-muted)] truncate">{displayEmail}</div>
+              <div className="text-[13.5px] font-semibold text-[var(--text)]">{displayName}</div>
             </div>
             <button
               onClick={async () => { await logout(); navigate("/login"); }}
-              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-[var(--crit)] hover:bg-[var(--surface-2)] transition-colors border-t border-[var(--border)] cursor-pointer"
+              onMouseEnter={() => setSignOutHover(true)}
+              onMouseLeave={() => setSignOutHover(false)}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] font-medium transition-colors cursor-pointer"
+              style={{ color: signOutHover ? "var(--crit)" : "var(--text)" }}
             >
-              <LogOut className="w-4 h-4" /> Sign out
+              <DoorOpen className="w-4 h-4" /> Sign out
             </button>
           </div>
         </div>
@@ -205,16 +231,78 @@ const ProfileMenu: React.FC = () => {
   );
 };
 
+/* ── Active well dropdown — lists every well, click to switch context ──── */
+const WellDropdown: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { wells, selectedWell, setSelectedWell } = useActiveWell();
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative hidden sm:block">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--blue)] text-[12px] font-semibold text-[var(--navy)] transition-colors cursor-pointer"
+        title="Active Well Context — click to switch well"
+      >
+        <MapPin className="w-3.5 h-3.5 text-[var(--blue)]" />
+        <span>{selectedWell}</span>
+        <ChevronDown className={"w-3 h-3 text-[var(--text-faint)] transition-transform " + (open ? "rotate-180" : "")} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full pt-2 w-64 z-50" style={{ animation: "oris-fade-in 120ms ease-out" }}>
+          <div className="bg-white border border-[var(--border)] rounded-md shadow-[0_16px_40px_rgba(16,32,58,0.14)] overflow-hidden max-h-80 overflow-y-auto">
+            <div className="px-4 py-2.5 border-b border-[var(--border)] text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--text-faint)] sticky top-0 bg-white">
+              All Wells ({wells.length})
+            </div>
+            {wells.map((w) => (
+              <button
+                key={w.well_id}
+                onClick={() => { setSelectedWell(w.well_id); setOpen(false); }}
+                className={
+                  "w-full flex items-center gap-2 px-4 py-2.5 text-left text-[13px] transition-colors border-b border-[var(--border)] last:border-b-0 cursor-pointer " +
+                  (w.well_id === selectedWell ? "bg-[var(--surface-2)] text-[var(--blue)] font-semibold" : "text-[var(--text)] hover:bg-[var(--surface-2)]")
+                }
+              >
+                <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: w.well_id === selectedWell ? "var(--blue)" : "var(--text-faint)" }} />
+                <span className="truncate">{w.well_id}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ── Login button — shown in place of the profile icon when signed out ─── */
+const LoginButton: React.FC = () => (
+  <NavLink
+    to="/login"
+    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[13px] font-semibold text-white transition-colors"
+    style={{ background: "var(--blue)" }}
+  >
+    <LogIn className="w-3.5 h-3.5" /> Log In
+  </NavLink>
+);
+
 /* ── Top navigation shell ─────────────────────────────────────────────── */
 export const TopNav: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const { selectedWell } = useActiveWell();
+  const { status } = useAuth();
+  const authed = status === "authenticated";
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    "relative inline-flex items-center h-full px-3 py-2 text-[14px] font-medium rounded transition-colors " +
+    "relative inline-flex items-center h-full px-3 py-2 text-[14px] font-medium rounded transition-colors whitespace-nowrap " +
     (isActive
       ? "text-[var(--blue)] after:absolute after:left-3 after:right-3 after:-bottom-[1px] after:h-[2px] after:bg-[var(--blue)]"
       : "text-[var(--text)] hover:text-[var(--blue)]");
@@ -227,64 +315,57 @@ export const TopNav: React.FC = () => {
           {/* Brand */}
           <NavLink to="/dashboard" className="flex items-center gap-3 shrink-0">
             <img src="/oris-badge.png" alt="ORIS" className="w-9 h-9 object-contain" />
-            <div className="leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[19px] font-extrabold tracking-tight text-[var(--navy)]">ORIS</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--orange)]" />
-              </div>
-              <div className="text-[9.5px] font-semibold uppercase tracking-eyebrow text-[var(--text-faint)]">
-                Oil Field Risk &amp; Intelligence System
-              </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[19px] font-extrabold tracking-tight text-[var(--navy)]">ORIS</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--orange)]" />
             </div>
           </NavLink>
 
-          {/* Desktop nav */}
-          <nav className="hidden lg:flex items-center gap-0.5 h-full ml-2">
-            {navItems.map((item) =>
-              item.children ? (
-                <NavDropdown key={item.label} item={item} onNavigate={() => {}} />
-              ) : (
-                <NavLink key={item.to} to={item.to!} className={linkClass} end={item.to === "/dashboard"}>
-                  {item.label}
-                </NavLink>
-              )
-            )}
-          </nav>
+          {/* Desktop nav — authenticated operators only */}
+          {authed && (
+            <nav className="hidden lg:flex items-center gap-0.5 h-full ml-2">
+              {navItems.map((item) =>
+                item.children ? (
+                  <NavDropdown key={item.label} item={item} onNavigate={() => {}} />
+                ) : (
+                  <NavLink key={item.to} to={item.to!} className={linkClass} end={item.to === "/dashboard"}>
+                    {item.label}
+                  </NavLink>
+                )
+              )}
+            </nav>
+          )}
 
           <div className="flex-1" />
 
           {/* Right cluster */}
-          <div className="flex items-center gap-2.5">
-            {/* Active well badge */}
-            <NavLink
-              to="/map"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--blue)] text-[12px] font-semibold text-[var(--navy)] transition-colors"
-              title="Active Well Context — Click to inspect on Map"
-            >
-              <MapPin className="w-3.5 h-3.5 text-[var(--blue)]" />
-              <span>{selectedWell}</span>
-            </NavLink>
-
-            <button
-              className="hidden md:grid w-9 h-9 place-items-center rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--blue)] hover:border-[var(--border-strong)] transition-colors"
-              title="Search"
-            >
-              <Search style={{ width: 18, height: 18 }} />
-            </button>
-            <NotificationsMenu />
-            <ProfileMenu />
-            <button
-              className="lg:hidden w-9 h-9 grid place-items-center rounded-md border border-[var(--border)] text-[var(--text)]"
-              onClick={() => setMobileOpen((v) => !v)}
-              title="Menu"
-            >
-              {mobileOpen ? <X style={{ width: 18, height: 18 }} /> : <Menu style={{ width: 18, height: 18 }} />}
-            </button>
+          <div className="flex items-center gap-4">
+            {authed ? (
+              <>
+                <NotificationsMenu />
+                <WellDropdown />
+                <LanguageSwitcher />
+                <span className="w-px h-6 bg-[var(--border)]" />
+                <ProfileMenu />
+                <button
+                  className="lg:hidden w-9 h-9 grid place-items-center rounded-md border border-[var(--border)] text-[var(--text)]"
+                  onClick={() => setMobileOpen((v) => !v)}
+                  title="Menu"
+                >
+                  {mobileOpen ? <X style={{ width: 18, height: 18 }} /> : <Menu style={{ width: 18, height: 18 }} />}
+                </button>
+              </>
+            ) : (
+              <>
+                <LanguageSwitcher />
+                <LoginButton />
+              </>
+            )}
           </div>
         </div>
 
         {/* Mobile dropdown */}
-        {mobileOpen && (
+        {authed && mobileOpen && (
           <div className="lg:hidden border-t border-[var(--border)] px-5 py-4 space-y-3 bg-white">
             <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
               <span className="text-[12px] text-[var(--text-muted)]">Active Well Context:</span>

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
-import { Mail, Lock, ArrowRight, ShieldCheck, BarChart3, Users, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, ArrowRight, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getDeviceDefaultRoute } from "../utils/device";
 
@@ -75,12 +75,14 @@ export const DemoLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-[1.05fr_0.95fr] bg-[var(--bg)]">
-      {/* Left visual */}
-      <div className="relative hidden lg:block overflow-hidden">
-        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: 'url("/hero_light.jpg")' }} />
-        <div className="absolute inset-0" style={{ background: "linear-gradient(160deg, rgba(15,42,74,0.86) 0%, rgba(15,42,74,0.55) 55%, rgba(15,42,74,0.35) 100%)" }} />
-        <div className="relative z-10 h-full flex flex-col justify-between p-12 text-white">
+    <div className="relative min-h-screen overflow-hidden">
+      {/* Full-bleed background photograph, behind everything */}
+      <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: 'url("/hero_light.jpg")' }} />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(100deg, rgba(15,42,74,0.82) 0%, rgba(15,42,74,0.62) 35%, rgba(15,42,74,0.22) 62%, rgba(15,42,74,0.12) 100%)" }} />
+
+      <div className="relative z-10 min-h-screen grid lg:grid-cols-[1.05fr_0.95fr]">
+        {/* Left — brand + copy, over the shared background */}
+        <div className="hidden lg:flex flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-3">
             <img src="/oris-badge.png" alt="ORIS" className="w-10 h-10 object-contain" />
             <div className="leading-tight">
@@ -89,29 +91,19 @@ export const DemoLoginPage: React.FC = () => {
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-white/70 mb-3">Oil Field Risk &amp; Intelligence System</div>
-            <h1 className="text-[46px] font-extrabold leading-[0.98] tracking-tight [text-shadow:0_2px_18px_rgba(0,0,0,0.4)]">
+            <h1 className="text-[54px] font-extrabold leading-[0.98] tracking-tight [text-shadow:0_2px_18px_rgba(0,0,0,0.4)]">
               Smarter decisions.<br /><span className="text-blue-300">Safer drilling.</span>
             </h1>
             <p className="mt-4 max-w-md text-white/80 text-[15px] leading-relaxed">
               Real-time monitoring, historical well intelligence and decision support for drilling operations.
             </p>
-            <div className="mt-8 flex items-center gap-8">
-              {[{ Icon: ShieldCheck, t: "Secure" }, { Icon: BarChart3, t: "Data-Driven" }, { Icon: Users, t: "Safer Operations" }].map(({ Icon, t }) => (
-                <div key={t} className="flex flex-col items-center gap-2 text-white/85">
-                  <Icon className="w-5 h-5 text-blue-300" />
-                  <span className="text-[12px] font-medium">{t}</span>
-                </div>
-              ))}
-            </div>
           </div>
-          <div className="text-[11px] text-white/50">ORIS · Government · PSU Drilling Operations Portal</div>
+          <div />
         </div>
-      </div>
 
-      {/* Right form */}
-      <div className="flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-[420px] bg-white border border-[var(--border)] rounded-lg p-8 shadow-[0_10px_40px_rgba(16,32,58,0.10)]">
+        {/* Right — form card floating over the background */}
+        <div className="flex items-center justify-center p-6 sm:p-10">
+          <div className="w-full max-w-[420px] bg-white/98 backdrop-blur-sm border border-white/40 rounded-lg p-8 shadow-[0_20px_60px_rgba(8,18,35,0.35)]">
           <div className="text-[11px] font-semibold uppercase tracking-eyebrow text-[var(--blue)] mb-2">Welcome back</div>
           <h2 className="text-[26px] font-bold text-[var(--text)] tracking-tight">Sign in to ORIS</h2>
           <p className="text-[13px] text-[var(--text-muted)] mt-1">Access your drilling intelligence dashboard.</p>
@@ -200,6 +192,7 @@ export const DemoLoginPage: React.FC = () => {
           <p className="mt-5 text-[11.5px] text-[var(--text-faint)] text-center">
             Secured by Supabase Cloud Authentication &amp; RBAC Token Authority.
           </p>
+          </div>
         </div>
       </div>
     </div>

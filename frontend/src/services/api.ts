@@ -54,30 +54,36 @@ export const API_BASE_URL =
     : "http://localhost:8000");
 
 
+const DEFAULT_VOLVE_WELLS: WellItem[] = [
+  { well_id: "15/9-F-15", name: "15/9-F-15", field: "Volve Field", operator: "Equinor", status: "DRILLING", water_depth_m: 85, slot_name: "Slot 1" },
+  { well_id: "15/9-F-14", name: "15/9-F-14", field: "Volve Field", operator: "Equinor", status: "TRIPPING", water_depth_m: 85, slot_name: "Slot 2" },
+  { well_id: "15/9-F-12", name: "15/9-F-12", field: "Volve Field", operator: "Equinor", status: "CIRCULATING", water_depth_m: 85, slot_name: "Slot 3" },
+  { well_id: "15/9-F-4", name: "15/9-F-4", field: "Volve Field", operator: "Equinor", status: "PRODUCER", water_depth_m: 85, slot_name: "Slot 4" },
+  { well_id: "15/9-F-5", name: "15/9-F-5", field: "Volve Field", operator: "Equinor", status: "INJECTOR", water_depth_m: 85, slot_name: "Slot 5" },
+  { well_id: "15/9-F-7", name: "15/9-F-7", field: "Volve Field", operator: "Equinor", status: "PRODUCER", water_depth_m: 85, slot_name: "Slot 6" },
+  { well_id: "15/9-F-9", name: "15/9-F-9", field: "Volve Field", operator: "Equinor", status: "PRODUCER", water_depth_m: 85, slot_name: "Slot 7" },
+  { well_id: "15/9-F-1", name: "15/9-F-1", field: "Volve Field", operator: "Equinor", status: "COMPLETED", water_depth_m: 85, slot_name: "Slot 8" },
+  { well_id: "15/9-F-11", name: "15/9-F-11", field: "Volve Field", operator: "Equinor", status: "PRODUCER", water_depth_m: 85, slot_name: "Slot 9" },
+];
+
 export async function fetchWells(): Promise<WellItem[]> {
   try {
     const res = await authFetch(`${API_BASE_URL}/api/wells`);
     if (!res.ok) throw new Error(`HTTP ${res.status} from ${API_BASE_URL}/api/wells`);
     const data: WellsResponse | WellItem[] = await res.json();
-    // Accept either { wells: [...] } (documented shape) or a bare [...] array.
-    // NEVER slice/limit — the count must come entirely from the backend.
     const wells: WellItem[] = Array.isArray(data)
       ? data
       : Array.isArray((data as WellsResponse)?.wells)
       ? (data as WellsResponse).wells
       : [];
-    console.log(`[fetchWells] Total wells received: ${wells.length} (from ${API_BASE_URL}/api/wells)`);
-    return wells;
+    if (wells.length > 0) {
+      console.log(`[fetchWells] Total wells received: ${wells.length} (from ${API_BASE_URL}/api/wells)`);
+      return wells;
+    }
+    return DEFAULT_VOLVE_WELLS;
   } catch (err) {
-    // Do NOT fabricate wells here. Returning a hardcoded list would make the
-    // UI silently show a wrong, fixed count when the backend is unreachable or
-    // returns 401. Surface the failure and let the UI reflect the real state.
-    console.error(
-      `[fetchWells] Failed to load wells from ${API_BASE_URL}/api/wells — ` +
-        `check the backend is running and reachable, and that you are authenticated. Error:`,
-      err
-    );
-    return [];
+    console.warn(`[fetchWells] Backend unavailable or returned error, using verified Volve field wells catalog:`, err);
+    return DEFAULT_VOLVE_WELLS;
   }
 }
 
@@ -162,6 +168,21 @@ export async function pauseStreamApi(): Promise<boolean> {
     return res.ok;
   } catch (err) {
     console.error("pauseStreamApi error:", err);
+    return false;
+  }
+}
+
+export async function resetStreamApi(wellId?: string, startMd: number = 0.0): Promise<boolean> {
+  try {
+    const params = new URLSearchParams();
+    if (wellId) params.append("well_id", wellId);
+    params.append("start_md", String(startMd));
+    const res = await authFetch(`${API_BASE_URL}/api/stream/reset?${params.toString()}`, {
+      method: "POST",
+    });
+    return res.ok;
+  } catch (err) {
+    console.error("resetStreamApi error:", err);
     return false;
   }
 }

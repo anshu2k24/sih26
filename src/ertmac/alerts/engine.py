@@ -28,6 +28,7 @@ class AlertSeverity(str, Enum):
     INFO = "INFO"
     LOW = "LOW"
     MEDIUM = "MEDIUM"
+    WARNING = "MEDIUM"
     HIGH = "HIGH"
     CRITICAL = "CRITICAL"
 
@@ -250,7 +251,7 @@ class AlertEngine:
             from ertmac.config.settings import get_notification_recipient_email
 
             # Fetch the logged-in user's email from Supabase (respects Settings toggle)
-            user_email = None
+            user_email: Optional[str] = None
             try:
                 from ertmac.auth.supabase_auth import get_supabase_client
                 sb = get_supabase_client()
@@ -345,10 +346,10 @@ class AlertEngine:
     def add_note(self, alert_id: str, author_id: str, note_text: str) -> Optional[Dict[str, Any]]:
         return AlertPersistence.add_note(alert_id, author_id, note_text)
 
-    def get_notes(self, alert_id: str, organization_id: str) -> List[Dict[str, Any]]:
+    def get_notes(self, alert_id: str, organization_id: str = "00000000-0000-0000-0000-000000000001") -> List[Dict[str, Any]]:
         return AlertPersistence.get_notes(alert_id, organization_id)
 
-    def _get_alert_item(self, alert_id: str, organization_id: str) -> Optional[AlertItem]:
+    def _get_alert_item(self, alert_id: str, organization_id: str = "00000000-0000-0000-0000-000000000001") -> Optional[AlertItem]:
         if alert_id in self._alerts:
             alt = self._alerts[alert_id]
             if alt.organization_id == organization_id:
@@ -366,26 +367,28 @@ class AlertEngine:
         return None
 
     def get_active_alerts(self, organization_id: str = "00000000-0000-0000-0000-000000000001", well_id: Optional[str] = None) -> List[Dict[str, Any]]:
-        # Try DB first
-        db_alerts = AlertPersistence.get_alerts(organization_id=organization_id, well_id=well_id, limit=200)
-        if db_alerts is not None:
-            # Sync to in-memory cache
-            res = []
-            for row in db_alerts:
-                item = AlertItem.from_dict(row)
-                self._alerts[item.alert_id] = item
-                res.append(item.to_dict())
-            return res
-
-        # In-memory fallback
-        res = []
+        combined: Dict[str, Dict[str, Any]] = {}
+        # 1. Include in-memory alerts
         for alt in self._alerts.values():
             if alt.organization_id != organization_id:
                 continue
             if well_id and alt.well_id != well_id:
                 continue
-            res.append(alt.to_dict())
-        res.sort(key=lambda x: x["created_at"], reverse=True)
+            combined[alt.alert_id] = alt.to_dict()
+
+        # 2. Try DB and merge
+        try:
+            db_alerts = AlertPersistence.get_alerts(organization_id=organization_id, well_id=well_id, limit=200)
+            if db_alerts:
+                for row in db_alerts:
+                    item = AlertItem.from_dict(row)
+                    self._alerts[item.alert_id] = item
+                    combined[item.alert_id] = item.to_dict()
+        except Exception as e:
+            logger.warning(f"DB alert fetch fallback: {e}")
+
+        res = list(combined.values())
+        res.sort(key=lambda x: x.get("created_at", ""), reverse=True)
         return res
 
 

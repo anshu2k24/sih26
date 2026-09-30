@@ -44,7 +44,7 @@ _JWKS_URL: Optional[str] = None
 
 def _get_jwks_client() -> Optional[Any]:
     global _JWKS_CLIENT, _JWKS_URL
-    supabase_url = os.getenv("SUPABASE_URL", "https://rljaohgbxcjifdhwnaqr.supabase.co").strip()
+    supabase_url = os.getenv("SUPABASE_URL", "https://udqxkiavsbaybfckfgmq.supabase.co").strip()
     if not supabase_url:
         return None
     jwks_url = f"{supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"

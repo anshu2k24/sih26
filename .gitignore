@@ -25,6 +25,11 @@ data/features/
 data/uploads/
 data/reports/
 !data/.gitkeep
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
 
 # Artifacts and Outputs
 /reports/

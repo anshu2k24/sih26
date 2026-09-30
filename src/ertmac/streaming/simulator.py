@@ -29,10 +29,11 @@ class SensorStreamSimulator:
         self.buffer = CausalStreamBuffer(max_depth_span_m=max_buffer_span_m)
         self.is_running = False
         self.is_paused = not autostart
-        self.speed = 50.0
+        self.speed = 1.0
         self.active_well_id: Optional[str] = None
         self._pause_event: Optional[asyncio.Event] = None
         self._switch_event: Optional[asyncio.Event] = None
+        self._speed_event: Optional[asyncio.Event] = None
         self._autostart = autostart
 
     @property
@@ -48,6 +49,8 @@ class SensorStreamSimulator:
         well_changed = False
         if speed is not None:
             self.speed = float(speed)
+            if self._speed_event:
+                self._speed_event.set()
         if well_id and well_id != "N/A" and well_id != self.active_well_id:
             logger.info(f"[{SCIENTIFIC_LABEL}] Instant well switch: '{self.active_well_id}' -> '{well_id}'")
             self.active_well_id = well_id
@@ -136,6 +139,7 @@ class SensorStreamSimulator:
         self.speed = speed
         self._pause_event = asyncio.Event()
         self._switch_event = asyncio.Event()
+        self._speed_event = asyncio.Event()
 
         if not self.is_paused:
             self._pause_event.set()
@@ -154,6 +158,7 @@ class SensorStreamSimulator:
             self.active_well_id = current_well
             self.state.well_id = current_well
             self._switch_event.clear()
+            self._speed_event.clear()
 
             try:
                 records_iter = iter(self.source.stream_records(current_well, start_md, end_md))
@@ -182,13 +187,25 @@ class SensorStreamSimulator:
                 yield record
 
                 effective_speed = max(0.001, self.speed)
-                base_step_delay = max(0.04, 1.0 / effective_speed)
+                base_step_delay = max(0.02, 1.0 / effective_speed)
                 if effective_speed > 0 and base_step_delay >= 0.005:
                     try:
-                        await asyncio.wait_for(self._switch_event.wait(), timeout=base_step_delay)
-                        # Switch requested during sleep: break old well immediately
-                        self._switch_event.clear()
-                        break
+                        # Sleep in small slices or wait for switch/speed events
+                        switch_task = asyncio.create_task(self._switch_event.wait())
+                        speed_task = asyncio.create_task(self._speed_event.wait())
+                        done, pending = await asyncio.wait(
+                            [switch_task, speed_task],
+                            timeout=base_step_delay,
+                            return_when=asyncio.FIRST_COMPLETED
+                        )
+                        for p in pending:
+                            p.cancel()
+                        if switch_task in done:
+                            self._switch_event.clear()
+                            break
+                        if speed_task in done:
+                            self._speed_event.clear()
+                            # Woke up due to speed change; continue to next record at new speed
                     except asyncio.TimeoutError:
                         pass
 

@@ -218,7 +218,9 @@ class NotificationDeliveryEngine:
                 if res.data and len(res.data) > 0:
                     evt["id"] = str(res.data[0]["id"])
             except Exception as e:
-                logger.warning(f"Failed to persist in-app notification to DB: {e}")
+                if not getattr(NotificationDeliveryEngine, "_table_warned", False):
+                    logger.info(f"Supabase notification_events table not active (using in-memory notification queue): {e}")
+                    NotificationDeliveryEngine._table_warned = True
 
         return evt
 

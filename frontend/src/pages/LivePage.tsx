@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useActiveWell } from "../context/ActiveWellContext";
 import { TelemetryCards } from "../components/telemetry/TelemetryCards";
 import { LiveSensorCharts } from "../components/charts/LiveSensorCharts";
@@ -11,6 +11,8 @@ export const LivePage: React.FC = () => {
     currentMd,
     status,
     isStreaming,
+    speed,
+    setSpeed,
     startStream,
     pauseStream,
     samplesReceived,
@@ -18,7 +20,11 @@ export const LivePage: React.FC = () => {
     history,
   } = useActiveWell();
 
-  const [speedMultiplier, setSpeedMultiplier] = useState<number>(50);
+  const [speedMultiplier, setSpeedMultiplier] = useState<number>(speed || 50);
+
+  useEffect(() => {
+    if (speed && speed > 0) setSpeedMultiplier(speed);
+  }, [speed]);
   const [isTriggering, setIsTriggering] = useState<boolean>(false);
 
   const isActivelyStreaming = isStreaming && (samplesReceived > 0 || status === "LIVE");
@@ -80,14 +86,14 @@ export const LivePage: React.FC = () => {
             {/* Speed Multiplier Quick Buttons */}
             <div className="flex items-center gap-1 bg-black/60 border border-white/10 px-2.5 py-1.5 rounded-[12px] text-[11px]">
               <span className="text-slate-400 text-[10px] uppercase font-bold mr-1">SPEED:</span>
-              {[10, 50, 100].map((s) => (
+              {[1, 10, 50].map((s) => (
                 <button
                   key={s}
                   onClick={() => {
                     setSpeedMultiplier(s);
-                    if (isStreaming) startStream(selectedWell, s);
+                    setSpeed(s);
                   }}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-all ${
+                  className={`px-2.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-all ${
                     speedMultiplier === s
                       ? "bg-[#FF7A00] text-black shadow-sm"
                       : "text-slate-400 hover:text-white"
